@@ -24,7 +24,7 @@ export const units:Unit[]=rows.map(([id,name,tag,description,action,move,act],i)
   const vehicle=['bus','water','broadcast'].includes(id)
   return {id,name,tag,description,police:i<6,vehicle,
     ms:{idle:2400,move,act},labels:{idle:vehicle?'정차':'대기',move:vehicle?'주행':'보행',act:action},
-    ...(vehicle?{w:192,h:160,ax:96,ay:98}:{w:80,h:96,ax:40,ay:80})}
+    ...(vehicle?{w:192,h:160,ax:96,ay:98}:id==='march'?{w:96,h:112,ax:48,ay:96}:{w:80,h:96,ax:40,ay:80})}
 })
 const byId = new Map(units.map(unit=>[unit.id,unit]))
 export function lookup(id:string):Unit {
