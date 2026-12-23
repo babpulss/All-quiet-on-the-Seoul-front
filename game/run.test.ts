@@ -8,14 +8,16 @@ function deploy(g:Game,squad:number,x:number,y:number,width=18){
 function playthrough(strategy:string){
   const g=newGame()
   if(strategy!=='wings')deploy(g,3,60,34)
-  if(strategy==='seal'||strategy==='gap'){
+  if(strategy==='seal'||strategy==='gap'||strategy==='offset'){
     order(g,{kind:'bus',slot:1})
-    deploy(g,1,41,28,12)
+    deploy(g,1,41,strategy==='offset'?28:29,12)
   }
   while(!g.end){
     if(strategy==='gap'&&g.tick===2199)deploy(g,1,42,15)
-    if(strategy==='late'&&g.tick===3000){deploy(g,1,60,34);deploy(g,3,97,35)}
-    if(g.tick%100===0&&strategy!=='late'){
+    if(strategy==='late'&&g.tick===3100||strategy==='relief'&&g.tick===3000){
+      deploy(g,1,60,34);deploy(g,3,97,35)
+    }
+    if(g.tick%100===0&&strategy!=='late'&&strategy!=='relief'){
       for(const s of g.squads)if(s.org<36&&!s.rest)order(g,{kind:'rally',squad:s.id})
     }
     step(g)
@@ -38,13 +40,25 @@ test.concurrent('a second route to winning uses late recovery of the middle',()=
   const g=playthrough('late')
   expect(summary(g).success).toBe(true)
   expect(g.zones[1].held).toBe(true)
-  expect(g.events.some(e=>e.code==='secure'&&e.tick>3000)).toBe(true)
+  expect(g.events.some(e=>e.code==='loss'&&e.area===1&&e.tick>3000)).toBe(true)
+  expect(g.events.some(e=>e.code==='secure'&&e.area===1&&e.tick>3100)).toBe(true)
+},30000)
+test.concurrent('rotating before the mobile unit retires can avoid losing the middle entirely',()=>{
+  const g=playthrough('relief')
+  expect(summary(g).success).toBe(true)
+  expect(g.events.some(e=>e.code==='loss'&&e.area===1)).toBe(false)
 },30000)
 test('releasing one squad changes who goes home. Damage uses the actual first damage picture',()=>{
   const closed=playthrough('seal'),open=playthrough('gap')
   expect(closed.turned&&open.turned).toBe(true)
   expect(closed.homes).toBeLessThan(open.homes)
+  expect(closed.homes).toBe(0)
   expect(open.homes).toBe(12)
   expect(closed.injuries).toBeGreaterThan(0)
   expect(summary(closed).shot.tick).toBe(closed.events.find(e=>e.code==='injury'||e.code==='facility')!.tick)
+},30000)
+test('one row of clearance at the west opening already lets people get through',()=>{
+  const g=playthrough('offset')
+  expect(g.homes).toBe(12)
+  expect(g.events.some(e=>e.code==='firstHome')).toBe(true)
 },30000)

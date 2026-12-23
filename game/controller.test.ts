@@ -43,3 +43,17 @@ test('full loss and a simultaneous turn resolve in favour of ending',()=>{
   expect(g.end).toEqual('collapse')
   expect(g.turned).toBe(false)
 })
+test('a mobile unit finishes walking and unfolds before a queued command starts',()=>{
+  const c=createSession(false)
+  const s=c.game.squads[3]
+  issue(c,{kind:'place',squad:3,line:{x:32,y:22,width:18,angle:0}})
+  issue(c,{kind:'advance',squad:3})
+  play(c)
+  let lastArrival=0
+  for(let k=0;k<150&&!s.advance;k++){
+    update(c,100)
+    lastArrival=Math.max(lastArrival,...s.members.map(a=>a.due))
+  }
+  expect(s.advance).toBeGreaterThan(0)
+  expect(c.game.tick).toBeGreaterThanOrEqual(Math.ceil(lastArrival)+10)
+})

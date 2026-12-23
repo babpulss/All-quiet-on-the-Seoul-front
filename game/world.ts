@@ -68,9 +68,11 @@ export function rank(line:Line):number[]{
   }
   return [...set]
 }
-export function busCells(bus:Pick<Bus,'x'|'y'>){
+export function busCells(bus:Pick<Bus,'x'|'y'> & {ox?:number}){
   const cells:number[]=[]
-  for(let y=bus.y-5;y<bus.y+5;y++)for(let x=bus.x-2;x<bus.x+2;x++)cells.push(at(x,y))
+  const west=bus.ox!==undefined&&bus.ox!==bus.x
+  const w=west?5:2,h=west?2:5
+  for(let y=bus.y-h;y<bus.y+h;y++)for(let x=bus.x-w;x<bus.x+w;x++)cells.push(at(x,y))
   return cells
 }
 export function validLine(g:Game,l:Line){
@@ -131,18 +133,35 @@ export function newGame():Game{
     const a=spawn(at(52+n%6,19+Math.floor(n/6)*2),n===0?'yellow':n%4===1?'lead':'candle','choir',-1,0,n)
     a.face=n===0?0:((n%3)+7)%8
   }
+  // Scatter once, in the same order on every replay. Distances and collisions
+  // use these actual cells. Only the uniformed platoons deploy on a grid.
+  let seed=20080610
+  const random=(span:number)=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return Math.floor(seed/4294967296*span)
+  }
+  function gather(x:number,y:number,wide:number,deep:number){
+    for(let k=0;k<wide*deep;k++){
+      const spot=at(x+random(wide),y+random(deep))
+      if(!g.blocked[spot]&&g.occ[spot]<0)return spot
+    }
+    throw Error('집결 공간 부족')
+  }
   for(let n=0;n<48;n++){
-    const a=spawn(at(n%2===0?3+(n%8):116-n%8,13+Math.floor(n/8)*2),'candle','watch')
-    a.face=n%2?3:5
+    const a=spawn(gather(n%2?108:2,11,10,17),'candle','watch')
+    a.face=(n%2?4:2)+random(3)
   }
   const groups=[[32,0],[16,400],[24,1000],[24,3100]]
   for(const [wave,[count,time]] of groups.entries()){
     for(let j=0;j<count;j++)for(let lane=0;lane<3;lane++){
-      const x=areas[lane].x+((j%8)*2-7)
-      const y=[46,62,67,73][wave]+Math.floor(j/8)*(wave?2:3)
+      const width=[24,27,30,35][wave]
+      const x=areas[lane].x-Math.floor(width/2)
+      const spot=wave?gather(x,[0,60,66,72][wave],width,[0,6,6,7][wave]):
+        gather(x+j%8*3,44+Math.floor(j/8)*4,3,4)
       const role=j===0&&wave===0?'chant':j===2?'march':j%5===4?'lead':'candle'
       const start=wave?time+Math.floor(j*200/count):j%5
-      spawn(at(x,y),role,wave?'wait':'north',-1,lane,j,start)
+      const person=spawn(spot,role,wave?'wait':'north',-1,lane,j,start)
+      if(wave)person.face=[0,0,7,1,7,0,1][random(7)]
     }
   }
   return g

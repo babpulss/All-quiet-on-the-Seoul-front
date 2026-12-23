@@ -56,9 +56,12 @@ function moveBus(g:Game){
   const b=g.bus
   if(b.slot===-1||b.stopped||g.tick<b.launch)return
   if((g.tick-b.launch)%2!==0)return
-  const x=b.x+Math.sign(gaps[b.slot]-b.x)
+  // The western approach has a dogleg between the standby unit and the stage.
+  // Follow the marked road without sweeping the tail through either group.
+  const corner=b.slot===0&&b.y<22
+  const x=b.x+Math.sign((corner?46:gaps[b.slot])-b.x)
   const y=b.x===x?b.y+1:b.y
-  const slots=busCells({x,y})
+  const slots=busCells({x,y,ox:b.x})
   if(slots.some(c=>g.occ[c]!==-1||g.blocked[c]===1)){
     if(!b.waiting)signal(g,'busWait','진입로에 사람이 있어 버스 정차 중')
     b.waiting=true

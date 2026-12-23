@@ -52,12 +52,44 @@ function seek(g:Game,a:Agent,f:Int16Array,delay:number,tx:number,ty:number){
   return chosen>=0&&move(g,a,chosen,delay)
 }
 
+function pace(s:Squad){
+  return (s.id===3&&s.moving&&s.contact===0?10/3.6:10/3)*(s.org<40?1.42:1)
+}
+// An empty place in the middle of a formation can be surrounded by arriving
+// guards. Pass that vacancy down a connected row, one neighbour at a time.
+// Every guard takes a real step. Never swap positions or cross another group.
+function closeRanks(g:Game,s:Squad,slot:number){
+  const queue=[slot],parent=new Map<number,number>()
+  for(let head=0;head<queue.length;head++){
+    const cell=queue[head]
+    for(let d=0;d<8;d+=2){
+      let k=cell+deltas[d]
+      const guard=g.people[g.occ[k]]
+      if(guard?.team!==s.id||guard.due>g.tick||guard.holdUntil>g.tick||parent.has(k))continue
+      parent.set(k,cell)
+      if(s.target.has(k)){queue.push(k);continue}
+      const route=[k]
+      while(k!==slot){k=parent.get(k)!;route.push(k)}
+      for(let j=route.length-2;j>=0;j--){
+        const p=g.people[g.occ[route[j]]]
+        move(g,p,route[j+1],pace(s))
+      }
+      return true
+    }
+  }
+  return false
+}
 export function squadStep(g:Game,s:Squad){
   const facing=sector(-Math.sin(s.line.angle),Math.cos(s.line.angle))
+  if(s.moving&&!s.advance&&!s.rally&&s.arrived>0){
+    for(const slot of s.post)if(free(g,slot)&&closeRanks(g,s,slot))s.flow=null
+  }
   const shouldMove=s.members.filter(a=>!s.target.has(a.cell))
   s.arrived=54-shouldMove.length
   if(!shouldMove.length){
     for(const p of s.members)if(p.due<=g.tick)p.face=facing
+    if(s.moving&&s.members.some(a=>a.due>g.tick))return
+    if(s.moving&&s.id===3)s.ready=g.tick+10
     s.moving=false;s.blocked=false
     return
   }
@@ -73,13 +105,8 @@ export function squadStep(g:Game,s:Squad){
   let walking=0
   for(const p of shouldMove){
     if(p.due>g.tick||p.holdUntil>g.tick){walking++;continue}
-    const delay=(s.id===3&&s.moving&&s.contact===0?10/3.6:10/3)*(s.org<40?1.42:1)
-    if(seek(g,p,f,delay,s.line.x,s.line.y))walking++
+    if(seek(g,p,f,pace(s),s.line.x,s.line.y))walking++
     else p.wait++
-  }
-  if(s.moving&&s.id===3&&!s.ready&&s.arrived>=1)s.ready=g.tick+10
-  if(s.moving&&s.arrived>0&&s.id===3&&s.ready>g.tick){
-    for(const p of s.members)if(s.target.has(p.cell))p.face=facing
   }
   if(s.moving&&walking===0&&shouldMove.every(p=>p.wait>12)){
     s.blocked=true;s.moving=false
