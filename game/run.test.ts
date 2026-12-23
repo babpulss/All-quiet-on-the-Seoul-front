@@ -1,10 +1,12 @@
 import {test,expect} from 'bun:test'
-import {newGame,type Game} from './world'
+import {newGame,turnTick,endTick,type Game} from './world'
 import {order,step} from './sim'
 import {summary} from './outcome'
 function deploy(g:Game,squad:number,x:number,y:number,width=18){
   expect(order(g,{kind:'place',squad,line:{x,y,width,angle:0}})).toBe('')
 }
+const finalMinute=endTick-600
+const reliefAt=endTick-1000
 function playthrough(strategy:string){
   const g=newGame()
   if(strategy!=='wings')deploy(g,3,60,34)
@@ -14,7 +16,10 @@ function playthrough(strategy:string){
   }
   while(!g.end){
     if(strategy==='gap'&&g.tick===2199)deploy(g,1,42,15)
-    if(strategy==='late'&&g.tick===3100||strategy==='relief'&&g.tick===3000){
+    if(strategy==='late'&&g.tick===finalMinute||strategy==='relief'&&g.tick===reliefAt){
+      // Check the situation a player actually sees before giving the same orders.
+      expect(g.zones[1].held).toBe(strategy==='relief')
+      expect(g.squads[3].rest).toBe(strategy==='late')
       deploy(g,1,60,34);deploy(g,3,97,35)
     }
     if(g.tick%100===0&&strategy!=='late'&&strategy!=='relief'){
@@ -40,8 +45,10 @@ test.concurrent('a second route to winning uses late recovery of the middle',()=
   const g=playthrough('late')
   expect(summary(g).success).toBe(true)
   expect(g.zones[1].held).toBe(true)
-  expect(g.events.some(e=>e.code==='loss'&&e.area===1&&e.tick>3000)).toBe(true)
-  expect(g.events.some(e=>e.code==='secure'&&e.area===1&&e.tick>3100)).toBe(true)
+  expect(g.events.some(e=>e.code==='loss'&&e.area===1&&e.tick>turnTick&&e.tick<finalMinute)).toBe(true)
+  expect(g.events.some(e=>e.code==='secure'&&e.area===1&&e.tick>finalMinute)).toBe(true)
+  expect(g.homes).toBe(12)
+  expect(g.damage).toBeNull()
 },30000)
 test.concurrent('rotating before the mobile unit retires can avoid losing the middle entirely',()=>{
   const g=playthrough('relief')

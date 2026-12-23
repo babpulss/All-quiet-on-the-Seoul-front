@@ -2,7 +2,7 @@ import {Sprites} from '../art/units/sprites'
 import {lookup,type Clip} from '../art/units/catalog'
 import {landscape,chart,fill,line,label,glow,surface,type Paint} from './ground'
 import {X,Y,centerOf,markPosition,fitCamera,type Camera} from './projection'
-import {gaps,areas,clamp,point,rank,validLine,facilities,position,restLine,turnTick,
+import {broadcast,gaps,areas,clamp,point,rank,validLine,facilities,position,restLine,turnTick,
   type Game,type Shot,type Bus,type Agent,type Line,type Point} from './world'
 import type {Session} from './controller'
 
@@ -199,7 +199,7 @@ export class Scene{
       crowd.push({person:p,x:X(spot.x),y:Y(spot.y)})
     }
     crowd.sort((a,b)=>a.y-b.y||a.x-b.x)
-    this.sprites.draw(c,'broadcast',time>2090&&time<2200?'act':'idle',6,time*100,211,Y(22),.87)
+    this.sprites.draw(c,'broadcast',time>2090&&time<2200?'act':'idle',6,time*100,X(broadcast.x),Y(broadcast.y),.87)
     if(focus&&live){
       for(const {x,y,person:p} of crowd)if(p.team===focus.selected){
         fill(c,x-7,y-2,14,5,'#69dbcfac')

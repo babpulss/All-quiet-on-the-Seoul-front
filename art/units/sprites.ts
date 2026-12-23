@@ -1,4 +1,5 @@
 import {lookup, sample, type Clip} from './catalog'
+import {readPicture} from './media'
 export type Files=Record<string,string>
 export type DrawOptions={frame?:number,shadow?:boolean,opacity?:number,variant?:number}
 export class Sprites{
@@ -8,12 +9,8 @@ export class Sprites{
   constructor(files:Files){this.sources=files}
   async load(names=Object.keys(this.sources)){
     await Promise.all(names.map(async name=>{
-      if(!this.cache.has(name)){
-        const a=new Image()
-        a.src=this.sources[name]
-        this.cache.set(name,a)
-      }
-      await this.cache.get(name)!.decode()
+      if(this.cache.has(name))return
+      this.cache.set(name,await readPicture(this.sources[name]))
     }))
   }
   // Palette swaps apply only to the garment ramp of the generated crowd sprites.

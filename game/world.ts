@@ -8,6 +8,7 @@ export const areas=[
   {id:'C',name:'동측 출구',x:97,y:32}
 ]
 export const gaps=[41,79]
+export const broadcast={x:13,y:22,width:6,depth:2}
 export const facilities=[{x:14,y:35,name:'매점 셔터'},{x:105,y:35,name:'출구 유리'}]
 export const col=(i:number)=>i%W
 export const row=(i:number)=>Math.floor(i/W)
@@ -21,6 +22,7 @@ export const sector=(dx:number,dy:number)=>(Math.round(Math.atan2(dx,-dy)*4/Math
 export function walkable(k:number){
   const x=col(k),y=row(k)
   if(x<1||x>=119||y<9||y>=79)return false
+  if(Math.abs(x+.5-broadcast.x)<broadcast.width/2&&Math.abs(y+.5-broadcast.y)<broadcast.depth/2)return false
   if(y<30||y>=36)return true
   return areas.some(a=>x>=a.x-9&&x<a.x+9)||gaps.some(g=>x>=g-2&&x<g+2)
 }

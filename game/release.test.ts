@@ -2,6 +2,26 @@ import {expect,test} from 'bun:test'
 import {join} from 'node:path'
 import {prologue,brief,atTime,voice,signals} from './story'
 import {viewPoint,worldPoint,fitCamera} from './projection'
+import {readMedia} from '../art/units/media'
+test('a transient media request retries once and keeps its original URL',async()=>{
+  const reads:string[]=[]
+  const path='assets/plaza.mp3'
+  const result=await readMedia(path,async url=>{
+    reads.push(url)
+    if(reads.length===1)throw new TypeError('connection reset')
+    return 38
+  })
+  expect(reads).toEqual([path,path])
+  expect(result).toBe(38)
+})
+test('permanent media failures stop retrying and inline data fails immediately',async()=>{
+  await Promise.all(['assets/night.png','data:image/png;base64,AA=='].map(async url=>{
+    let reads=0
+    const load=readMedia(url,async()=>{reads++;throw Error('bad source')})
+    await expect(load).rejects.toThrow('bad source')
+    expect(reads).toBe(url.startsWith('data:')?1:2)
+  }))
+})
 test('archival cues change at the cut and never leak beyond the title or briefing',()=>{
   expect(atTime(prologue,6.99)?.art).toBe('memory')
   expect(atTime(prologue,7)?.art).toBe('cups')

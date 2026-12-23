@@ -1,6 +1,7 @@
 import {test,expect} from 'bun:test'
-import {at,col,row,rank,validLine,newGame,point,busCells,areas,walkable} from './world'
+import {at,col,row,rank,validLine,newGame,position,busCells,walkable} from './world'
 import {order,step,ownership} from './sim'
+import {press} from './routing'
 import {clock,summary,headline} from './outcome'
 
 function run(g:ReturnType<typeof newGame>, ticks:number){
@@ -139,4 +140,57 @@ test('the support bus can turn west without the stationary choir blocking its tr
   expect([g.bus.x,g.bus.y]).toEqual([41,32])
   expect(g.busObstacle).toHaveLength(40)
   for(const p of g.people)expect(g.blocked[p.cell]).toBe(0)
+})
+test('canceling a blocked bus restores the single available bus before another call',()=>{
+  const g=newGame()
+  order(g,{kind:'rest',squad:2})
+  run(g,400)
+  expect(order(g,{kind:'bus',slot:1})).toBe('')
+  run(g,25)
+  expect(g.bus.waiting).toBe(true)
+  expect(g.bus.used).toBe(false)
+  expect(order(g,{kind:'cancelBus'})).toBe('')
+  expect(g.bus.waiting).toBe(false)
+  expect(g.bus.slot).toBe(-1)
+  expect(order(g,{kind:'bus',slot:0})).toBe('')
+  expect(g.bus.waiting).toBe(false)
+})
+test('the parked sound truck blocks both walkers and new formations',()=>{
+  const g=newGame(),s=g.squads[3]
+  const invalid={x:14,y:23,width:12,angle:0}
+  expect(validLine(g,invalid)).toBe(false)
+  expect(order(g,{kind:'place',squad:3,line:invalid})).toBeTruthy()
+  expect(s.line.x).toBe(32)
+  expect(order(g,{kind:'place',squad:3,line:{...invalid,y:28}})).toBe('')
+  const truck:number[]=[]
+  for(let y=21;y<23;y++)for(let x=10;x<16;x++)truck.push(at(x,y))
+  expect(truck.every(k=>g.blocked[k]===1)).toBe(true)
+  for(let i=0;i<230;i++){
+    step(g)
+    expect(truck.every(k=>g.occ[k]===-1)).toBe(true)
+  }
+})
+test('yielding a column never restarts a stride or stacks two guards inside a tick',()=>{
+  const g=newGame()
+  order(g,{kind:'place',squad:3,line:{x:60,y:34,width:18,angle:0}})
+  const guards=g.people.slice(0,216)
+  for(let t=1;t<=450;t++){
+    const before=guards.map(p=>position(p,t))
+    step(g)
+    const after=guards.map(p=>position(p,t))
+    const jumps=after.flatMap((v,i)=>Math.hypot(v.x-before[i].x,v.y-before[i].y)>1e-6?[i]:[])
+    expect(jumps,'tick '+t).toEqual([])
+    expect(new Set(after.map(p=>p.x+','+p.y)).size,'tick '+t).toBe(216)
+  }
+})
+test('a forward step waits for an oncoming walker to finish their stride',()=>{
+  const g=newGame()
+  const guard=g.squads[0].members[0],walker=g.people[216]
+  g.occ[walker.cell]=-1
+  walker.from=at(14,37);walker.cell=at(14,36);walker.due=5
+  g.occ[walker.cell]=walker.id
+  expect(press(g,guard,4)).toBe(false)
+  expect(walker.cell).toBe(at(14,36))
+  g.tick=5
+  expect(press(g,guard,4)).toBe(true)
 })

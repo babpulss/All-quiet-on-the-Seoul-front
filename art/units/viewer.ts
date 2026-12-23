@@ -134,7 +134,14 @@ async function init(){
   slider.oninput=()=>{toggle(false);ms=duration*(Number(slider.value)+.0001)/total;paint()}
   window.addEventListener('keydown',e=>{
     if(e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey)return
-    if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();toggle(!running)}
+    // Space on an already selected clip pauses it instead of resetting
+    // the first frame. Other focused buttons keep native activation.
+    const unselected=e.target instanceof HTMLButtonElement&&e.target.getAttribute('aria-pressed')!=='true'
+    if(e.code==='Space'&&!unselected){
+      e.preventDefault()
+      if(!e.repeat)toggle(!running)
+      return
+    }
     if(e.target===slider)return
     if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();rotate(e.code==='ArrowLeft'?-1:1)}
   })

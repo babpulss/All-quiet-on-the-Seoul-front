@@ -31,7 +31,7 @@ export function reason(g:Game,c:Command){
 export function order(g:Game,c:Command):string{
   const error=reason(g,c)
   if(error)return error
-  if(c.kind==='cancelBus'){g.bus.slot=-1;g.bus.launch=-1;return ''}
+  if(c.kind==='cancelBus'){g.bus.slot=-1;g.bus.launch=-1;g.bus.waiting=false;return ''}
   if(c.kind==='bus'){
     g.bus.slot=c.slot;g.bus.launch=g.tick+20
     signal(g,'busPlan','지원 버스  ·  2초 뒤 출발')
@@ -97,13 +97,15 @@ function advance(g:Game,s:Squad){
 function get(g:Game,k:number){return g.people[g.occ[k]] as Agent|undefined}
 function yieldLine(g:Game,defender:Agent,attacker:Agent){
   const s=g.squads[defender.team]
-  if(s.rally||s.advance||defender.holdUntil>g.tick)return
+  if(s.rally||s.advance)return
   const back:Agent[]=[defender]
   let k=defender.cell-W
   while(get(g,k)?.team===s.id&&back.length<6){
     back.push(get(g,k)!);k-=W
   }
-  if(!free(g,k))return
+  // Validate the whole column before moving its rear. A partial move
+  // would open a hole while another guard was still walking into it.
+  if(!free(g,k)||back.some(a=>a.due>g.tick||a.holdUntil>g.tick))return
   let count=1
   while(count<7&&get(g,attacker.cell+W*count)?.state==='north')count++
   const depth=back.length*(s.org<40?.5:1)

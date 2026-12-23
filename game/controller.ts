@@ -30,9 +30,16 @@ export function issue(c:Session,cmd:Command):string{
 export function play(c:Session){
   if(c.phase==='finished'||c.phase==='run')return
   for(const [i,q] of c.pending.entries()){
-    if(q.move){order(c.game,q.move);c.after[i]=q.action??null}
-    else if(q.action){c.after[i]=null;order(c.game,q.action)}
+    if(!q.move&&!q.action)continue
+    const s=c.game.squads[i]
+    if(q.move)order(c.game,q.move)
+    // Moving and acting are separate slots, even across successive pauses.
+    const action=q.action??c.after[i]
     c.pending[i]={}
+    if(!action)continue
+    if(s.moving||s.ready>c.game.tick){c.after[i]=action;continue}
+    c.after[i]=null
+    order(c.game,action)
   }
   if(c.busPlan>=0){order(c.game,{kind:'bus',slot:c.busPlan});c.busPlan=-1}
   c.phase='run';c.notice=''

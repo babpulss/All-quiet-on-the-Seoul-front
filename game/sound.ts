@@ -1,7 +1,8 @@
 import {voice,signals} from './story'
-import type {Signal} from './world'
+import {broadcast,type Signal} from './world'
 import type {Files} from '../art/units/sprites'
-import type {Camera} from './projection'
+import {readMedia} from '../art/units/media'
+import {X,Y,type Camera} from './projection'
 
 export function voiceForRadio(e:Signal){
   const line=e.code==='secure'&&e.area===1?'capture':e.code==='loss'&&e.area===0?'west':
@@ -12,8 +13,8 @@ export function voiceForRadio(e:Signal){
   return {line,priority}
 }
 export function soundscape(cam:Camera){
-  const horizontal=(211-cam.x)*cam.zoom/960
-  const distance=Math.hypot(horizontal,(408-cam.y)*cam.zoom/480)
+  const horizontal=(X(broadcast.x)-cam.x)*cam.zoom/960
+  const distance=Math.hypot(horizontal,(Y(broadcast.y)-cam.y)*cam.zoom/480)
   return {music:Math.max(.1,.7/(1+.5*distance)),pan:Math.max(-1,Math.min(1,horizontal*.59)),steps:.072+.078*(cam.zoom-1)}
 }
 
@@ -52,7 +53,15 @@ export class Sound {
     if(!ctx||!this.files[key])return Promise.resolve(null)
     const prior=this.buffers.get(key)
     if(prior)return prior
-    const data=fetch(this.files[key]).then(response=>response.arrayBuffer()).then(raw=>ctx.decodeAudioData(raw)).catch(()=>null)
+    const data=readMedia(this.files[key],async url=>{
+      const response=await fetch(url)
+      if(!response.ok)throw Error('audio '+response.status)
+      return ctx.decodeAudioData(await response.arrayBuffer())
+    }).catch(()=>{
+      // Share in-flight work, but let the next cue retry a failed preload.
+      this.buffers.delete(key)
+      return null
+    })
     this.buffers.set(key,data)
     return data
   }

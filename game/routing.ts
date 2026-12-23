@@ -26,7 +26,7 @@ function path(g:Game,key:string,seeds:()=>number[],avoid?:(a:Agent)=>boolean){
 }
 export const free=(g:Game,k:number)=>g.occ[k]===-1&&!g.blocked[k]
 export function move(g:Game,p:Agent,to:number,delay:number){
-  if(!free(g,to))return false
+  if(p.due>g.tick||!free(g,to))return false
   const dx=col(to)-col(p.cell),dy=row(to)-row(p.cell)
   g.occ[p.cell]=-1;g.occ[to]=p.id
   p.from=p.cell;p.cell=to;p.face=sector(dx,dy)
@@ -108,11 +108,12 @@ export function squadStep(g:Game,s:Squad){
     if(seek(g,p,f,pace(s),s.line.x,s.line.y))walking++
     else p.wait++
   }
-  if(s.moving&&walking===0&&shouldMove.every(p=>p.wait>12)){
+  // A stalled formation never counts as deployed. Cancel its follow-up
+  // order even when a long approach ran out of time between steps.
+  if(s.moving&&walking===0&&(shouldMove.every(p=>p.wait>12)||g.tick-s.started>360)){
     s.blocked=true;s.moving=false
     signal(g,'blocked',String(s.id+1)+'소대  ·  길이 막혀 대기 중')
   }
-  if(s.moving&&walking===0&&g.tick-s.started>360)s.moving=false
 }
 const exits=()=>[at(2,57),at(2,58),at(2,59),at(117,57),at(117,58),at(117,59)]
 function returnStep(g:Game,a:Agent){

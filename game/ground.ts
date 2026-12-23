@@ -1,5 +1,5 @@
 import {height,width,X,Y} from './projection'
-import {areas} from './world'
+import {areas,broadcast} from './world'
 export type Paint=CanvasRenderingContext2D
 export const font='Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'
 export function surface(w=width,h=height){
@@ -175,6 +175,9 @@ export function chart(){
   label(c,'고 정    컨 테 이 너',958,260,21,'#fff5dc')
   label(c,'세종문화회관',404,172,27,'#685c4e')
   label(c,'교보빌딩',1516,172,27,'#685c4e')
+  const truckX=X(broadcast.x),truckY=Y(broadcast.y)
+  fill(c,truckX-X(broadcast.width)/2,truckY-broadcast.depth*4.5,X(broadcast.width),broadcast.depth*9,'#6e6051')
+  label(c,'방송차',truckX,truckY-28,21,'#685c4e')
   label(c,'종로',1777,671,26,'#897965');label(c,'새문안로',145,671,26,'#897965')
   for(const a of areas)for(let j=-4;j<=4;j++)fill(c,X(a.x)+j*31-9,460,18,91,'#c9bea5')
   for(const x of [41,79])fill(c,X(x)-32,Y(27),64,90,'#eee7d0')

@@ -1,4 +1,5 @@
 import {Sprites,type Files} from '../art/units/sprites'
+import {readPicture} from '../art/units/media'
 import {Sound,soundscape,voiceForRadio} from './sound'
 import {button,node,checkbox,showPage,visible,sayText} from './dom'
 import {Film} from './film'
@@ -392,8 +393,7 @@ async function load(){
   await Promise.all([
     sprites.load(),
     ...['cover','night','tv','history','memory'].map(async id=>{
-      const pic=id==='cover'?node<HTMLImageElement>('panorama'):new Image()
-      pic.src=files[id];art[id]=pic;await pic.decode()
+      art[id]=await readPicture(files[id],id==='cover'?node<HTMLImageElement>('panorama'):undefined)
     })
   ])
   sprites.makeWardrobe()
