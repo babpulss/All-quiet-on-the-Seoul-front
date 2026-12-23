@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서울 전선 이상 없다 · 유닛 도감</title>
+<style>__CSS__</style>
+</head>
+<body>
+<header><div class="brand">서울 전선 이상 없다</div><span>잠들지 않는 서울</span><b>유닛 도감</b></header>
+<main>
+  <aside><section><h2>전투경찰</h2><div class="list" id="police"></div></section>
+  <section><h2>시위대</h2><div class="list" id="people"></div></section></aside>
+  <article>
+    <nav aria-label="보기 방식"><button data-mode="single">개별 동작</button><button data-mode="compare">소대 비교</button><button data-mode="turn">03:40 귀가</button></nav>
+    <div class="stage">
+      <canvas id="view" width="800" height="440" role="img" aria-label="유닛 동작"></canvas>
+      <div class="title"><div id="tag"></div><h1 id="name"></h1></div>
+      <div class="rotate"><button id="left" aria-label="반시계 방향">↶</button><span id="facing"></span><button id="right" aria-label="시계 방향">↷</button></div>
+    </div>
+    <div class="row"><div id="actions"></div>
+      <select id="speed" aria-label="재생 속도"><option value="0.25">0.25배</option><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select>
+    </div>
+    <div class="transport"><button id="play" aria-label="일시정지">Ⅱ</button><input type="range" id="frame" min="0" max="11" value="0" step="1" aria-label="프레임"><output id="count"></output></div>
+    <p id="note"></p>
+  </article>
+</main>
+<footer><span>← → 방향 전환　·　Space 재생 / 정지</span><span>SEOUL　/　2008.06.10</span></footer>
+<script type="application/json" id="assets">__SHEETS__</script>
+<script>__JS__</script>
+</body></html>
