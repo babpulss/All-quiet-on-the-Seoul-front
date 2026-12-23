@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+/tmp/
+/output/units/
+/output/game/
+/Seoul-Front-Units.html
+/Seoul-Front-Pilot.html
+*.app/

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>서울 전선 이상 없다 · All Quiet on the Seoul Front</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <canvas id="map"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div id="brand">
+        <svg viewBox="0 0 44 48" width="40">
+          <path fill="#5ce7d2" d="M22 1 42 8v17q-4 14-20 22Q6 39 2 25V8Z" />
+          <path fill="#0c1824" d="M22 5 38 11v14Q35 36 22 43 9 36 6 25V11Z" />
+          <path fill="#5ce7d2" d="m10 18 12-8 12 8v5l-12-8-12 8zm0 9 12-8 12 8v5l-12-8-12 8z" />
+        </svg>
+        <div>서울 전선 이상 없다<small>ALL QUIET ON THE SEOUL FRONT</small></div>
+      </div>
+      <div id="time">
+        <span id="clock">02:30</span><button id="toggle" title="시작 / 일시정지 (Space)">▶ 시작</button
+        ><button id="speed">1×</button>
+      </div>
+      <div class="tools">
+        <button id="sound" aria-label="소리 전환"></button
+        ><button id="help" aria-label="조작법">?</button
+        ><button id="reset" aria-label="다시 시작">↻</button>
+      </div>
+    </header>
+    <section class="mission">
+      <strong>01</strong>
+      <div>세종로 방어전<small>종료 시 거점 2곳 이상 확보</small></div>
+      <b id="held">2/3</b>
+    </section>
+    <div id="news"></div>
+    <div id="overview"></div>
+    <div id="markers"></div>
+    <div id="view">
+      <button id="plus">+</button><button id="minus">−</button
+      ><button id="home" title="전체 보기 (Z)">⌖</button>
+    </div>
+    <div id="notice"></div>
+    <footer>
+      <div class="dock">
+        <div class="group">
+          <label>소대 선택 <span>1 – 4　/　조직력</span></label>
+          <div id="units"></div>
+        </div>
+        <div class="group">
+          <label id="orderTitle"></label>
+          <div id="actions"></div>
+        </div>
+        <div class="group">
+          <label>부대 관리</label><button id="back">예비대 복귀<small>조직력 회복 · R</small></button>
+        </div>
+      </div>
+      <div id="hint">소대 선택 후 거점 클릭 · 휠 확대 · 드래그 이동 · Space 일시정지</div>
+    </footer>
+    <dialog id="modal">
+      <div id="content"></div>
+      <button id="confirm"></button><button id="cancel">취소</button>
+    </dialog>
+    <script src="game.js"></script>
+  </body>
+</html>

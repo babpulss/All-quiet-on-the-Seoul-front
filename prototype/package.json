@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.js",
+    "start": "bun run build && bun server.js"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}
