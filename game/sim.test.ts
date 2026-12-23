@@ -1,0 +1,123 @@
+import {test,expect} from 'bun:test'
+import {at,col,row,rank,validLine,newGame,point,busCells,areas,walkable} from './world'
+import {order,step,ownership} from './sim'
+import {clock,summary,headline} from './outcome'
+
+function run(g:ReturnType<typeof newGame>, ticks:number){
+  for(let i=0;i<ticks&&!g.end;i++)step(g)
+}
+test('two groups of twelve already exist on opposite sides of the crossing',()=>{
+  const g=newGame()
+  expect(g.people.filter(p=>p.team>=0)).toHaveLength(216)
+  expect(g.people.filter(p=>p.team<0)).toHaveLength(360)
+  expect(g.zones.map(z=>z.held)).toEqual([true,false,true])
+  expect(g.squads.map(s=>s.org)).toEqual([100,60,100,100])
+  expect(g.people.filter(p=>p.state==='choir'&&row(p.cell)<25)).toHaveLength(12)
+  expect(g.people.filter(p=>p.role==='lead'&&row(p.cell)>=28&&row(p.cell)<36)).toHaveLength(12)
+  expect(new Set(g.people.map(p=>p.cell)).size).toBe(576)
+  expect(g.people.filter(p=>!walkable(p.cell)||busCells(g.bus).includes(p.cell))).toHaveLength(0)
+  expect(clock(0)).toBe('20:53:50')
+  expect(clock(2200)).toBe('20:57:30')
+  expect(clock(3700)).toBe('21:00:00')
+})
+test('orientation, width and depth change 54 positions without stacking',()=>{
+  for(const width of [12,18,24])for(const angle of [0,.58,Math.PI/2]){
+    const cells=rank({x:50,y:48,width,angle})
+    expect(new Set(cells).size).toBe(54)
+  }
+  expect(rank({x:23,y:35,width:18,angle:0}).filter(k=>row(k)===35)).toHaveLength(18)
+  const g=newGame()
+  const old=g.squads[0].line
+  expect(validLine(g,{x:36,y:33,width:18,angle:0})).toBe(false)
+  expect(order(g,{kind:'place',squad:0,line:{x:36,y:33,width:18,angle:0}})).toBeTruthy()
+  expect(g.squads[0].line).toEqual(old)
+})
+test('a marginal majority never flips a zone and any interruption resets the three seconds',()=>{
+  const z=newGame().zones[0]
+  for(let n=0;n<32;n++)ownership(z,10,12)
+  expect(z.held).toBe(true)
+  for(let n=0;n<29;n++)ownership(z,10,13)
+  expect(z.held).toBe(true)
+  ownership(z,10,12)
+  expect(z.progress).toBe(0)
+  for(let n=0;n<30;n++)ownership(z,10,13)
+  expect(z.held).toBe(false)
+  for(let n=0;n<32;n++)ownership(z,5,1)
+  expect(z.held).toBe(false)
+  for(let n=0;n<30;n++)ownership(z,6,3)
+  expect(z.held).toBe(true)
+  ownership(z,0,0)
+  expect(z.held).toBe(false)
+})
+test('moving to the rear can lose all three. 9.9s is recoverable, 10s ends play',()=>{
+  const g=newGame()
+  for(const squad of [0,1,2,3])expect(order(g,{kind:'rest',squad})).toBe('')
+  for(let i=0;i<800&&g.lost<99;i++)step(g)
+  expect(g.lost).toBe(99);expect(g.end).toBeNull()
+  step(g);expect(g.end).toBe('collapse')
+  const t=g.tick;step(g);expect(g.tick).toBe(t)
+  expect(summary(g).away).toBeNull()
+  expect(summary(g).shot.tick).toBe(t)
+})
+test('reformation, cancellation, stamina cost and recovery timers',()=>{
+  const g=newGame()
+  expect(order(g,{kind:'rally',squad:1})).toBe('')
+  run(g,29);expect(g.squads[1].org).toBe(60)
+  step(g);expect(g.squads[1].org).toBe(85)
+  expect(order(g,{kind:'rally',squad:1})).toBeTruthy()
+  const other=newGame()
+  order(other,{kind:'rally',squad:1});run(other,8)
+  order(other,{kind:'place',squad:1,line:{x:60,y:39,width:18,angle:0}})
+  run(other,22);expect(other.squads[1].org).toBeLessThan(61)
+  expect(order(other,{kind:'advance',squad:0})).toBe('')
+  expect(other.squads[0].org).toBe(80)
+  expect(order(other,{kind:'advance',squad:0})).toBeTruthy()
+})
+test('bus cancellation and transit leave no magical barrier at the target',()=>{
+  const g=newGame()
+  expect(order(g,{kind:'bus',slot:1})).toBe('')
+  run(g,19);expect(g.bus.used).toBe(false)
+  expect(order(g,{kind:'cancelBus'})).toBe('')
+  order(g,{kind:'bus',slot:1})
+  run(g,21);expect(g.bus.used).toBe(true)
+  expect(g.bus.y).toBeLessThan(32)
+  expect(order(g,{kind:'bus',slot:0})).toBeTruthy()
+  run(g,180)
+  expect([g.bus.x,g.bus.y]).toEqual([79,32])
+  expect(busCells(g.bus)).toHaveLength(40)
+})
+test('squad arrival changes the count, not the assignment of a target',()=>{
+  const g=newGame()
+  order(g,{kind:'place',squad:3,line:{x:60,y:34,width:18,angle:0}})
+  step(g);expect(g.zones[1].held).toBe(false)
+  run(g,180)
+  expect(g.zones[1].police).toBeGreaterThanOrEqual(6)
+  expect(g.zones[1].held).toBe(true)
+  for(const p of g.people)expect(g.occ[p.cell]).toBe(p.id)
+})
+test('the news ranks loss, first damage and actual departures',()=>{
+  expect(headline(false,false,0,null)).toContain('세 구역')
+  expect(headline(false,true,12,'injury')).toContain('회복 못 해')
+  expect(headline(true,true,12,'facility')).toContain('파손')
+  expect(headline(true,true,0,'injury')).toContain('구호')
+  expect(headline(true,true,12,null)).toContain('귀갓길')
+  expect(headline(true,true,11,null)).toContain('남은')
+})
+test('an exhausted unit under contact yields space by walking out and warns the player',()=>{
+  const g=newGame()
+  g.squads[0].org=.06
+  run(g,500)
+  expect(g.events.some(e=>e.code==='retreat'&&e.area===0)).toBe(true)
+  expect(g.zones[0].held).toBe(false)
+})
+test('waiting for 8 seconds in the objective never causes an injury by itself',()=>{
+  const g=newGame()
+  run(g,80)
+  expect(g.injuries).toBe(0)
+  expect(g.people.slice(216,228).every(p=>p.pressure===0)).toBe(true)
+})
+test('no-input play cannot keep two full-strength wings for the whole shift',()=>{
+  const g=newGame()
+  run(g,3700)
+  expect(summary(g).success).toBe(false)
+},20000)
