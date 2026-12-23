@@ -401,6 +401,8 @@ async function load(){
   film=new Film(scene,sound,art)
   visible('load',false)
   button('quick').disabled=button('begin').disabled=false
+  const mac=window as Window&{webkit?:{messageHandlers?:{seoulFrontDidStart?:{postMessage:(body:string)=>void}}}}
+  mac.webkit?.messageHandlers?.seoulFrontDidStart?.postMessage("pilot")
   requestAnimationFrame(draw)
 }
 load().catch(error=>{
