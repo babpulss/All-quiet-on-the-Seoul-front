@@ -4,18 +4,19 @@
 
 20시 53분 50초, 중앙 횡단보도가 뚫렸다. 4소대를 중앙에 붙일까, 다가오는 다음 행렬에 대비해 양쪽 출구부터 지킬까?
 
-**[브라우저에서 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · [조작법](#지휘) · [배포 상태](https://github.com/babpulss/All-quiet-on-the-Seoul-front/deployments) · [실행 검증](docs/play/verification.md)
+**[브라우저에서 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · [조작법](#지휘) · [배포 상태](docs/play/verification.md#cloudflare-pages-공개-검증) · [실행 검증](docs/play/verification.md)
 
-![4소대가 도착한 뒤 중앙에서 2소대와 함께 반격하는 장면](docs/play/field.png)
+![공개 버전에서 4소대가 2소대와 함께 중앙 횡단보도를 수복한 모습](docs/play/cloudflare-live.png)
 
 ## 배포 현황
 
 | 항목 | 내용 |
 | --- | --- |
 | 웹 버전 | [all-quiet-on-the-seoul-front.pages.dev](https://all-quiet-on-the-seoul-front.pages.dev/) |
+| 배포 상태 | **공개 완료** · 2026년 12월 24일 · [배포 커밋 `4633834`](https://github.com/babpulss/All-quiet-on-the-Seoul-front/commit/4633834d93bd4bc2f91a0bd1f81c3a503c3082eb) |
 | 공개 범위 | 제1화 전체 · 한국어 음성 및 자막 · PC 브라우저 |
 | 검증 | [테스트 158개 통과 · 타입 검사 통과 · 작전일지까지 완주](docs/play/verification.md#effect-실행-환경-확장) |
-| 배포 방식 | `main` 소스를 빌드해 Cloudflare Pages에 직접 업로드 · [배포 이력](https://github.com/babpulss/All-quiet-on-the-Seoul-front/deployments) |
+| 배포 방식 | `main` 소스를 빌드해 Cloudflare Pages에 직접 업로드 · [공개본 검증 결과](docs/play/verification.md#cloudflare-pages-공개-검증) |
 
 ## 첫 플레이
 

@@ -4,6 +4,17 @@
 
 [웹 버전](https://all-quiet-on-the-seoul-front.pages.dev/) · [조감 화면](field.png) · [종료 2초 전](counter.png) · [게임 실행법](../../README.md)
 
+## Cloudflare Pages 공개 검증
+
+2026년 12월 24일 12시 33분(한국 시간)에 [공개 사이트](https://all-quiet-on-the-seoul-front.pages.dev/)에서 제1화의 첫 교전을 확인했어. [배포 커밋 `4633834`](https://github.com/babpulss/All-quiet-on-the-Seoul-front/commit/4633834d93bd4bc2f91a0bd1f81c3a503c3082eb)에서 빌드한 HTML과 당시 공개판의 HTML이 일치했어.
+
+| 검사 | 결과 |
+| --- | --- |
+| 빌드 | 커밋된 소스에서 깨끗한 환경으로 빌드해 타입 검사와 테스트 158개 통과 |
+| 파일 | HTML 1개, PNG 41개, MP3 17개를 내려받아 원본 59개와 바이트 단위로 일치 |
+| 응답 헤더 | `_headers` 설정을 포함한 60개 파일 업로드. HTML은 `no-cache`, 미디어는 `immutable` 적용 |
+| 플레이 | [바로 지휘에서 B를 눌러 4소대 투입](cloudflare-live.png). 작전 시각 20시 54분 09초에 중앙 횡단보도 확보, 브라우저 오류 0건 |
+
 ## 첫 교전
 
 첫 명령으로 4소대에 중앙 지원을 지시한 판이야. 수복 직후 4소대를 서쪽으로 옮겼어. [교전 테스트](../../game/clash.test.ts)는 같은 조건에서 무대응과 늦은 지원도 비교해.
