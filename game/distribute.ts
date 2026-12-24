@@ -1,18 +1,20 @@
 import {join,resolve} from 'node:path'
-import {mkdir,mkdtemp,rename,rm,readFile,stat} from 'node:fs/promises'
+import {copyFile,mkdir,mkdtemp,rename,rm,readFile,stat} from 'node:fs/promises'
 import {pack} from './pack'
 
 type Item={path:string,size:number}
+const shareImage='og-image.jpg'
+const rootFiles=['index.html','_headers',shareImage]
 export function verifyWebBuild(html:string,listing:Item[]){
   if(listing.length>1000)throw Error('Pages 직접 업로드 한도 1000개 초과')
   const names=new Set(listing.map(it=>it.path))
-  if(!names.has('index.html'))throw Error('루트 index.html 누락')
+  for(const path of rootFiles)if(!names.has(path))throw Error('루트 '+path+' 누락')
   if(names.size!==listing.length)throw Error('중복 파일')
   const json=html.match(/<script type="application\/json" id="assets">([^<]+)<\/script>/)?.[1]
   if(!json)throw Error('게임 미디어 목록 누락')
   const manifest=JSON.parse(json) as Record<string,string>
   if(!Object.keys(manifest).length)throw Error('게임 미디어 누락')
-  const allowed=new Set(['index.html','_headers'])
+  const allowed=new Set(rootFiles)
   for(const [key,path] of Object.entries(manifest)){
     if(!/^assets\/[a-z]+(?:-[a-z]+)*-[0-9a-f]{16}\.(?:png|mp3)$/.test(path))throw Error('잘못된 미디어 경로 '+String(path).slice(0,65))
     if(!names.has(path))throw Error('참조 미디어 누락 '+key)
@@ -38,16 +40,20 @@ async function run(cmd:string[],cwd=source){
 async function web(temp:string){
   const folder=join(temp,'cloudflare')
   await pack(folder)
-  await Bun.write(join(folder,'_headers'),[
-    '/assets/*','  Cache-Control: public, max-age=31536000, immutable',
-    '/','  Cache-Control: no-cache','/index.html','  Cache-Control: no-cache',
-    '/*','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer',''
-  ].join('\n'))
+  await Promise.all([
+    copyFile(join(source,'media',shareImage),join(folder,shareImage)),
+    Bun.write(join(folder,'_headers'),[
+      '/assets/*','  Cache-Control: public, max-age=31536000, immutable',
+      '/','  Cache-Control: no-cache','/index.html','  Cache-Control: no-cache',
+      '/'+shareImage,'  Cache-Control: no-cache',
+      '/*','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer',''
+    ].join('\n'))
+  ])
   const paths=await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:folder,onlyFiles:true,dot:true}))
   const files=await Promise.all(paths.map(async path=>({path,size:(await stat(join(folder,path))).size})))
   verifyWebBuild(await readFile(join(folder,'index.html'),'utf8'),files)
   const zip=join(temp,staticZip)
-  await run(['zip','-X','-q',zip,'index.html','_headers',...paths.filter(p=>p.startsWith('assets/')).sort()],folder)
+  await run(['zip','-X','-q',zip,...rootFiles,...paths.filter(p=>p.startsWith('assets/')).sort()],folder)
   await run(['unzip','-tq',zip])
   console.log('Cloudflare Pages',files.length,'files, largest',Math.max(...files.map(f=>f.size)),'bytes')
 }

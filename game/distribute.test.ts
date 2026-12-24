@@ -5,17 +5,41 @@ import {verifyWebBuild} from './distribute'
 
 const output=join(import.meta.dir,'../output/game')
 const index='<script type="application/json" id="assets">{"cover":"assets/cover-abcd1234abcd1234.png"}</script>'
-const sample=[{path:'index.html',size:index.length},{path:'assets/cover-abcd1234abcd1234.png',size:100}]
+const sample=[
+  {path:'index.html',size:index.length},{path:'_headers',size:100},
+  {path:'og-image.jpg',size:200},{path:'assets/cover-abcd1234abcd1234.png',size:100}
+]
 
 test('web builds reject missing, private, oversized and extra files before upload',()=>{
   expect(verifyWebBuild(index,sample)).toBe(1)
   expect(()=>verifyWebBuild(index,sample.slice(1))).toThrow('index.html')
-  expect(()=>verifyWebBuild(index,sample.slice(0,1))).toThrow('cover')
+  expect(()=>verifyWebBuild(index,sample.slice(0,-1))).toThrow('cover')
+  expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='og-image.jpg'))).toThrow('og-image.jpg')
   expect(()=>verifyWebBuild(index,[...sample,{path:'source.wav',size:5}])).toThrow('source.wav')
-  expect(()=>verifyWebBuild(index,[sample[0],{...sample[1],size:25*1024*1024+1}])).toThrow('25 MiB')
+  expect(()=>verifyWebBuild(index,sample.map(f=>({...f,size:25*1024*1024+1})))).toThrow('25 MiB')
   expect(()=>verifyWebBuild(index,Array(1001).fill(sample[0]))).toThrow('1000')
   expect(()=>verifyWebBuild(index.replace('assets/','https://remote/'),sample)).toThrow('https:')
   expect(()=>verifyWebBuild(index.replace('assets/','../'),sample)).toThrow('..')
+})
+test('the static share card points to the JPEG shipped in the Pages ZIP',async()=>{
+  const zip=join(output,'Seoul-Front-Cloudflare.zip')
+  const html=Bun.spawnSync(['unzip','-p',zip,'index.html']).stdout.toString()
+  const tags=new Map<string,string>()
+  new HTMLRewriter().on('head meta',{element(el){
+    const key=el.getAttribute('property')??el.getAttribute('name')
+    if(key)tags.set(key,el.getAttribute('content')??'')
+  }}).transform(html)
+  const site='https://all-quiet-on-the-seoul-front.pages.dev/'
+  expect(tags.get('og:url')).toBe(site)
+  expect(tags.get('og:image')).toBe(site+'og-image.jpg')
+  expect(tags.get('og:image:type')).toBe('image/jpeg')
+  expect(tags.get('og:image:width')).toBe('1200')
+  expect(tags.get('og:image:height')).toBe('630')
+  expect(tags.get('og:image:alt')).toBeTruthy()
+  expect(tags.get('twitter:card')).toBe('summary_large_image')
+  const image=Bun.spawnSync(['unzip','-p',zip,'og-image.jpg'])
+  expect(image.exitCode).toBe(0)
+  expect(image.stdout.equals(await readFile(join(import.meta.dir,'media/og-image.jpg')))).toBe(true)
 })
 test('Cloudflare ZIP contains one root page and the exact offline game media',async()=>{
   const zip=join(output,'Seoul-Front-Cloudflare.zip')
