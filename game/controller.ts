@@ -1,3 +1,4 @@
+import {resolveLine} from './deployment'
 import {overlapping} from './selection'
 import {trainingGame,type Lesson,type ExitSite} from './training'
 import {newGame,signal,tickMs,type Game} from './world'
@@ -31,6 +32,16 @@ export function issue(c:Session,cmd:Command):string{
 }
 export function issueGroup(c:Session,moves:Move[]){
   if(c.phase==='finished')return '작전 종료'
+  if(c.game.training){
+    const corrected:Move[]=[]
+    for(const m of moves){
+      if(m.kind!=='place'){corrected.push(m);continue}
+      const line=resolveLine(c.game,m.line,m.squad)
+      if(!line)return '빈 도로에 대열을 지정하라'
+      corrected.push({...m,line})
+    }
+    moves=corrected
+  }
   if(overlapping(moves))return '대열이 겹칩니다'
   // A preceding support order changes the next free rank. Dry-run the same
   // changes without moving anyone or publishing a partially accepted group.

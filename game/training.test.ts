@@ -16,7 +16,7 @@ function playDrill(id: 0 | 1, early: boolean, speed: 1 | 2 = 1) {
   const s = createSession(false, id)
   const g = s.game
   expect(g.training?.lesson).toBe(id)
-  order(g, { kind: 'support', squad: 3, area: 1 })
+  order(g, id === 0 ? { kind: 'protect', squad: 3 } : { kind: 'support', squad: 3, area: 1 })
   if (id === 1) {
     expect(g.zones[1].held).toBe(true)
     expect(g.training?.blocked).toBe(0)
@@ -29,7 +29,8 @@ function playDrill(id: 0 | 1, early: boolean, speed: 1 | 2 = 1) {
   let firstArrival = 0
   while (!g.end && g.tick < 1450) {
     const t = g.training!
-    if (t.exit === null && g.zones[1].held) expect(order(g, { kind: 'escort', area: id === 0 ? 0 : 2 })).toBe('')
+    if (t.exit === null && t.safe.length === 4)
+      expect(order(g, { kind: 'escort', area: id === 0 ? 0 : 2 })).toBe('')
     if (!early && id === 0 && t.blocked === 0 && !stopped) {
       stopped = true
       order(g, { kind: 'support', squad: 0, area: 0 })
@@ -43,7 +44,7 @@ function playDrill(id: 0 | 1, early: boolean, speed: 1 | 2 = 1) {
   if (!early && id === 0) expect(stopped).toBe(true)
   expect(g.end).toBe('rescued')
   expect(g.training?.home).toBe(id === 0 ? 4 : 8)
-  expect(g.training!.people.every((a) => a.state === 'gone')).toBe(true)
+  expect(g.training!.people.every(a => a.state === 'gone')).toBe(true)
   return g.tick
 }
 test('the last officer arrives through a prepared west exit or a recaptured one', () => {
@@ -65,8 +66,8 @@ test('an escort can be queued during a pause and starts only on resume', () => {
   b.reset(false, 0)
   b.escort(0)
   expect(b.session.phase).toBe('plan')
-  b.deploy(1)
-  b.tick(25000, performance.now())
+  b.protect()
+  b.tick(40000, performance.now())
   b.halt()
   b.escort(0)
   expect(b.session.game.training?.exit).toBeNull()
@@ -80,13 +81,13 @@ test('rerouting after the east gate cannot turn the people inside it back into t
   const g = c.game
   order(g, { kind: 'support', squad: 3, area: 1 })
   order(g, { kind: 'escort', area: 2 })
-  for (let i = 0; i < 178; i++) step(g)
+  while (g.tick < 1200 && !g.end && !g.training!.people.every(p => p.rescueGate === 2)) step(g)
   const people = g.training!.people
-  expect(people.every((p) => p.cell % 120 >= 88)).toBe(true)
+  expect(people.every(p => p.cell % 120 >= 88)).toBe(true)
   order(g, { kind: 'escort', area: 0 })
-  for (let i = 0; i < 150 && !g.end; i++) step(g)
+  for (let i = 0; i < 400 && !g.end; i++) step(g)
   expect(g.end).toBe('rescued')
-  expect(people.every((p) => p.cell % 120 > 108)).toBe(true)
+  expect(people.every(p => p.cell % 120 > 108)).toBe(true)
 })
 
 test('equal 100 ms frames at 2x and 1x match at the same world ticks including final arrival', () => {
@@ -94,16 +95,16 @@ test('equal 100 ms frames at 2x and 1x match at the same world ticks including f
     const s = createSession(false, 0),
       g = s.game
     s.speed = speed
-    order(g, { kind: 'support', squad: 3, area: 1 })
+    order(g, { kind: 'protect', squad: 3 })
     play(s)
     let frames = 0
     const positions = []
     while (!g.end && frames < 1200) {
-      if (g.tick === 200) order(g, { kind: 'escort', area: 0 })
+      if (g.tick === 380) order(g, { kind: 'escort', area: 0 })
       if (g.tick === 320) order(g, { kind: 'support', squad: 0, area: 0 })
       update(s, 100)
       frames++
-      if (g.tick % 20 === 0) positions.push([g.tick, g.training!.home, ...g.training!.people.map((p) => p.cell)])
+      if (g.tick % 20 === 0) positions.push([g.tick, g.training!.home, ...g.training!.people.map(p => p.cell)])
     }
     expect(g.end).toBe('rescued')
     return { frames, positions, tick: g.tick, home: g.training!.home }

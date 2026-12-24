@@ -6,6 +6,7 @@ import { createSession, clearPlan, issue, issueGroup, update, pause, play } from
 import type { Command, Move } from './sim'
 import { groupLine, selected } from './selection'
 import type { Focus } from './scene'
+import { intervene,interventionCost } from './incident'
 import { hudSnapshot, radioText } from './hud'
 import { ViewStore } from './view'
 import { captureOwner } from './lifetime'
@@ -163,7 +164,7 @@ export class Battle {
       if (!g.training || phase === 'finished') return
       if (phase === 'pause') return this.toastFor('작전을 재개하라')
       if (action !== 'publish' && this.focus.group) return this.toastFor('한 소대를 선택하라')
-      if (action !== 'call') g.training.confirm = null
+      if (action !== 'call'||g.training.confirm==='incident') g.training.confirm = null
       const error =
         action === 'call'
           ? requestSupport(g, this.focus.selected)
@@ -182,6 +183,23 @@ export class Battle {
             : '기록 공개  ·  주목도 −25'
       )
     })
+  }
+
+  intervene() {
+    this.submit(()=>{
+      const {game,phase}=this.session
+      if(phase!=='run')return
+      const error=intervene(game)
+      if(error)return this.toastFor(error)
+      this.resetPointer()
+      if(game.end)this.session.phase='finished'
+      else this.toastFor('분리·체포 · 주목도 +'+interventionCost)
+    })
+  }
+
+  protect() {
+    if(this.focus.group)return this.toastFor('한 소대를 선택하라')
+    this.send({kind:'protect',squad:this.focus.selected})
   }
 
   escort(area: ExitSite) {
@@ -231,6 +249,10 @@ export class Battle {
     }
     this.resetPointer()
     if (this.session.phase === 'plan') this.resume()
+    if(command.kind==='protect'){
+      this.ordered=true
+      return this.toastFor(command.squad+1+'소대 · 원형 보호'+(this.session.phase==='pause'?' 예약':''))
+    }
     if (command.kind === 'escort') {
       this.toastFor(
         (command.area === 0 ? '서측' : '동측') + (this.session.phase === 'pause' ? ' 호송 예약' : ' 호송 개시')

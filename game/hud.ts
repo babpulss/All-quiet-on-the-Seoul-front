@@ -15,6 +15,9 @@ const seconds = (ticks: number) => Math.ceil(ticks / 10) + '초'
 
 export function squadStatus(s: Squad, g: Game) {
   const sector = s.site >= 0 ? areas[s.site].id + '  ' : ''
+  const guard=g.training?.guard
+  if(guard?.team===s.id)return g.training?.exit!==null?'동행 중':guard.guards.length?'원형 보호':'구조 진입'
+  if(guard?.replacement===s.id)return '인계 중'
   if (s.blocked) return '진입 막힘'
   if (g.tick === 0 && s.site === 1 && !g.zones[1].held) return sector + '지원 요청'
   if (s.rest)
@@ -22,7 +25,7 @@ export function squadStatus(s: Squad, g: Game) {
   if (s.rally) return sector + '방패 결속'
   if (s.advance) return sector + '일제 반격'
   if (s.moving && s.arrived < 38 && (!s.contact || (s.site >= 0 && s.contactSite !== s.site)))
-    return sector + '이동 ' + s.arrived + '/54'
+    return sector + '이동 ' + s.arrived + '/' + s.members.filter(a=>!a.duty).length
   if (s.contact) {
     const site = areas[s.contactSite].id + '  '
     if (s.org < 40) return site + '교대 요청'
@@ -35,6 +38,7 @@ export function squadStatus(s: Squad, g: Game) {
 function queue(c: Session, i: number) {
   const q = c.pending[i].move
   if (!q) return ''
+  if(q.kind==='protect')return '원형 보호'
   return q.kind === 'place' ? '대열 변경' : q.kind === 'rest' ? '복귀' : areas[q.area].id + ' 지원'
 }
 const busCaption = (c: Session) => {

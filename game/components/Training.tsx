@@ -25,11 +25,16 @@ export function Debrief({ client }: { client: Campaign }) {
             ? '주목도 100에 도달했다. 중앙에서 채증한 기록을 공개한 뒤 증원하라.'
             : '주목도 100에 도달했다. 다음 증원 비용을 확인하고 예비 소대를 먼저 활용하라.'
           : '고립 분대의 결속이 무너졌다. 끊긴 길목에 소대를 먼저 투입하라.'
+  const event = t.incident
   const previous = lessons[t.lesson].home
   const arrivals = t.people.filter(p => p.state === 'gone')
   const west = arrivals.filter(p => p.rescueGate === 0).length
   const east = arrivals.filter(p => p.rescueGate === 2).length
-  const route = [previous && '선발 ' + previous + '명', west && '서측 ' + west + '명', east && '동측 ' + east + '명']
+  const route = [
+    previous && '선발 ' + previous + '명',
+    west && '서측 ' + west + '명',
+    east && '동측 ' + east + '명'
+  ]
     .filter(Boolean)
     .join('  ·  ')
 
@@ -64,6 +69,26 @@ export function Debrief({ client }: { client: Campaign }) {
         <div className="arrivals">
           <span>복귀 경로</span>
           <b>{route || '복귀 인원 없음'}</b>
+        </div>
+        {event && (
+          <div className="arrivals">
+            <span>{mmss(Math.floor(event.start / 10))} 중앙 밀침</span>
+            <b>
+              {event.handedOver !== undefined
+                ? '인계 완료'
+                : event.phase === 'ended'
+                  ? '자진 중단'
+                  : event.officers.length
+                    ? '분리 중'
+                    : '미개입'}
+            </b>
+          </div>
+        )}
+        <div className="arrivals">
+          <span>현장 피해</span>
+          <b>
+            과밀 {g.events.filter(e => e.code === 'crowded').length}회 · 시민 부상 {g.injuries}명
+          </b>
         </div>
         <footer>
           {success && next && (

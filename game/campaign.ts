@@ -269,6 +269,7 @@ export class Campaign {
       return
     }
     if (battle.session.game.training) {
+      if (e.code === 'KeyG') return battle.protect()
       if (e.code === 'KeyQ') return battle.reinforce()
       if (e.code === 'KeyE') return battle.record()
       if (e.code === 'KeyP') return battle.publish()

@@ -39,9 +39,39 @@ function Shelter({ battle, t, site }: { battle: Battle; t: TrainingView; site: 0
 export function FieldOrders({ battle }: { battle: Battle }) {
   const { drill: t, phase, busMode } = useView(battle.hud)
   if (!t || busMode) return null
+  const group = project(t.centerX + 0.5, t.centerY + 0.5)
+  const incident = project(t.incidentX, t.incidentY)
   const recording = t.evidence === 'recording'
   return (
     <nav className="fieldOrders" aria-label="현장 명령">
+      {((t.id === 0 && t.exit === null) || t.target === 'protect') && (
+        <button
+          id="protect"
+          data-prompt={t.target === 'protect' || undefined}
+          style={{ left: (group.x / width) * 100 + '%', top: ((group.y + 90) / height) * 100 + '%' }}
+          title="선택한 소대로 원형 보호"
+          onClick={() => battle.protect()}
+          onContextMenu={e => {
+            e.preventDefault()
+            battle.protect()
+          }}
+        >
+          <kbd>G</kbd>
+          {t.protect}
+        </button>
+      )}
+      {t.incident === 'open' && (
+        <button
+          id="intervene"
+          disabled={phase !== 'run'}
+          data-danger={t.confirm || undefined}
+          style={{ left: (incident.x / width) * 100 + '%', top: ((incident.y + 145) / height) * 100 + '%' }}
+          onClick={() => battle.intervene()}
+        >
+          <strong>{t.arrest}</strong>
+          <span>주목도 {t.risk}</span>
+        </button>
+      )}
       <Shelter battle={battle} t={t} site={0} />
       {t.id > 0 && <Shelter battle={battle} t={t} site={2} />}
       {t.id === 3 && (t.evidence === 'open' || recording) && (

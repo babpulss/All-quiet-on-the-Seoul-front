@@ -1,3 +1,5 @@
+import { placeEscort, type AdvanceParty, type Guard } from './protection'
+import type { Incident } from './incident'
 import type { Support } from './support'
 import { at, newGame, rank, spawnAgent, type Agent, type Game } from './world'
 
@@ -52,13 +54,17 @@ export type Training = {
   total: number
   home: number
   people: Agent[]
+  guard: Guard | null
+  advance: AdvanceParty[]
+  safe: number[]
   cohesion: number
   exit: ExitSite | null
   blocked: number | null
   attention: number
   support: (Support | null)[]
   joined: boolean
-  confirm: number | null
+  incident: Incident | null
+  confirm: number | 'incident' | null
   evidence: 'open' | 'recording' | 'ready' | 'published'
   recorder: number | null
   recorded: number
@@ -67,6 +73,23 @@ export type Training = {
 export function trainingGame(id: Lesson): Game {
   const g = newGame(id === 1)
   const { count, home, attention } = lessons[id]
+  // Keep the stable starting IDs and random seed of the shared street.
+  // The old singing group only has a story in the timed operation.
+  let spectator = 0
+  for (const p of g.people) if (p.state === 'watch') g.occ[p.cell] = -1
+  for (const person of g.people) {
+    if (person.state === 'choir') {
+      g.occ[person.cell] = -1
+      person.state = 'gone'
+    }
+    if (person.state !== 'watch') continue
+    const n = spectator++,
+      d = Math.floor(n / 2)
+    const cell = at(n % 2 ? 115 + ((d * 7) % 4) : 1 + ((d * 7) % 4), 10 + ((d * 5) % 17))
+    if (g.occ[cell] !== -1 || g.blocked[cell]) throw Error('관망 위치 충돌')
+    person.cell = person.from = cell
+    g.occ[cell] = person.id
+  }
   if (id < 2) {
     // Keep the west squad in reserve. The player chooses when to commit it.
     const first = g.squads[0]
@@ -100,16 +123,21 @@ export function trainingGame(id: Lesson): Game {
     total: count,
     home,
     people,
+    guard: null,
+    advance: [],
+    safe: [],
     cohesion: 100,
     exit: id === 1 ? 0 : null,
     blocked: id === 1 ? 0 : 1,
     attention,
     support: [null, null, null, null],
     joined: false,
+    incident: null,
     confirm: null,
     evidence: 'open',
     recorder: null,
     recorded: 0
   }
+  if (id === 1) placeEscort(g)
   return g
 }

@@ -88,7 +88,7 @@ function follow(g: Game, s: Support) {
       Math.abs(col(p.cell) - x) <= 11 &&
       Math.abs(row(p.cell) - y) <= 7 &&
       platoon.members.some(
-        (a) => a.due <= g.tick && Math.abs(row(a.cell) - row(p.cell)) + Math.abs(col(a.cell) - col(p.cell)) <= 4
+        (a) => !a.duty && a.due <= g.tick && Math.abs(row(a.cell) - row(p.cell)) + Math.abs(col(a.cell) - col(p.cell)) <= 4
       )
     ) {
       p.face = 4
@@ -122,7 +122,7 @@ export function onScene(g: Game, id: number) {
     s.site === 1 &&
     !s.rest &&
     s.members.some(
-      (a) => a.due <= g.tick && Math.abs(col(a.cell) - 60) <= 9 && row(a.cell) >= 21 && row(a.cell) <= 44
+      (a) => !a.duty && a.due <= g.tick && Math.abs(col(a.cell) - 60) <= 9 && row(a.cell) >= 21 && row(a.cell) <= 44
     )
   )
 }

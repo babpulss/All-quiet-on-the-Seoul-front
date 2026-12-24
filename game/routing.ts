@@ -1,3 +1,4 @@
+import {platoonRoad} from './deployment'
 import {W,size,col,row,deltas,sector,at,areas,gaps,signal,type Game,type Agent,type Squad} from './world'
 
 // A field is shared by people heading for the same opening. Recompute when the
@@ -32,8 +33,21 @@ function path(g:Game,key:string,seeds:()=>number[],avoid?:(a:Agent)=>boolean){
   return f
 }
 export const free=(g:Game,k:number)=>g.occ[k]===-1&&!g.blocked[k]
-export function move(g:Game,p:Agent,to:number,delay:number){
+function reserved(g:Game,p:Agent,to:number){
+  if(p.duty||p.state==='rescue'||!g.training)return false
+  if(g.training.incident?.passage.has(to))return true
+  const guard=g.training.guard
+  if(g.training.advance.some(group=>group.passage.has(to)))return true
+  if(guard?.passage.has(to))return true
+  if(guard?.guards.length&&Math.abs(col(to)-guard.x)<6&&Math.abs(row(to)-guard.y)<5){
+    const dist=(k:number)=>Math.hypot((col(k)-guard.x)/5,(row(k)-guard.y)/4)
+    if(dist(to)<1.07&&dist(to)<dist(p.cell)&&guard.guards.some(a=>Math.abs(col(a.cell)-col(to))+Math.abs(row(a.cell)-row(to))<4))return true
+  }
+  return false
+}
+export function move(g:Game,p:Agent,to:number,delay:number,yielding=false){
   if(p.due>g.tick||!free(g,to))return false
+  if(!yielding&&reserved(g,p,to))return false
   const dx=col(to)-col(p.cell),dy=row(to)-row(p.cell)
   g.occ[p.cell]=-1;g.occ[to]=p.id
   p.from=p.cell;p.cell=to;p.face=sector(dx,dy)
@@ -73,7 +87,7 @@ function closeRanks(g:Game,s:Squad,slot:number){
     for(let d=0;d<8;d+=2){
       let k=cell+deltas[d]
       const guard=g.people[g.occ[k]]
-      if(guard?.team!==s.id||guard.due>g.tick||guard.holdUntil>g.tick||parent.has(k))continue
+      if(guard?.team!==s.id||guard.duty||guard.due>g.tick||guard.holdUntil>g.tick||parent.has(k))continue
       parent.set(k,cell)
       if(s.target.has(k)){queue.push(k);continue}
       const route=[k]
@@ -95,12 +109,13 @@ function fallBack(g:Game,p:Agent){
   const file=[p]
   while(!free(g,k)){
     const a=g.people[g.occ[k]]
-    if(!a||a.team<0||a.due>g.tick||a.holdUntil>g.tick||file.length>9)return false
+    if(!a||a.duty||a.team<0||a.due>g.tick||a.holdUntil>g.tick||file.length>9)return false
     const other=g.squads[a.team]
     if(other.rally||other.advance||other.rest)return false
     file.push(a);k-=W
   }
   if(file.length===1)return false
+  if(g.training&&file.some(a=>reserved(g,a,a.cell-W)))return false
   for(const a of file.reverse()){
     move(g,a,a.cell-W,3)
     a.due=g.tick+3
@@ -111,14 +126,15 @@ function fallBack(g:Game,p:Agent){
 }
 export function squadStep(g:Game,s:Squad){
   const facing=sector(-Math.sin(s.line.angle),Math.cos(s.line.angle))
-  if((s.moving||s.site>=0)&&!s.advance&&!s.rally&&s.arrived>0&&s.arrived<54){
+  const line=g.training?s.members.filter(p=>!p.duty):s.members
+  if((s.moving||s.site>=0)&&!s.advance&&!s.rally&&s.arrived>0&&s.arrived<line.length){
     for(const slot of s.post)if(free(g,slot)&&closeRanks(g,s,slot))s.flow=null
   }
-  let shouldMove=s.members.filter(a=>!s.target.has(a.cell))
-  s.arrived=54-shouldMove.length
+  let shouldMove=line.filter(a=>!s.target.has(a.cell))
+  s.arrived=line.length-shouldMove.length
   if(!shouldMove.length){
-    for(const p of s.members)if(p.due<=g.tick)p.face=facing
-    if(s.moving&&s.members.some(a=>a.due>g.tick))return
+    for(const p of line)if(p.due<=g.tick)p.face=facing
+    if(s.moving&&line.some(a=>a.due>g.tick))return
     if(s.moving&&s.id===3)s.ready=g.tick+10
     s.moving=false;s.blocked=false
     return
@@ -129,15 +145,17 @@ export function squadStep(g:Game,s:Squad){
     shouldMove=shouldMove.filter(p=>Math.abs(col(p.cell)+.5-mid)>9||row(p.cell)<21)
     if(!shouldMove.length)return
   }
-  if(!s.moving&&s.site>=0&&s.members.every(p=>s.target.has(p.cell)||p.holdUntil>g.tick||p.due>g.tick))return
+  if(!s.moving&&s.site>=0&&line.every(p=>s.target.has(p.cell)||p.holdUntil>g.tick||p.due>g.tick))return
   if(!s.flow||g.tick%8===s.id){
     const vacancies=s.post.filter(k=>free(g,k))
     const posts=vacancies.length?vacancies:s.post
-    s.flow=distances(g,posts,p=>p.team!==s.id||s.target.has(p.cell))
+    const road=platoonRoad(g,s.line.x,line)
+    const field=(avoid:(p:Agent)=>boolean)=>distanceField(road,posts,undefined,{occ:g.occ,people:g.people,avoid})
+    s.flow=field(p=>p.team!==s.id||s.target.has(p.cell))
     if(vacancies.length&&s.arrived&&shouldMove.some(p=>p.wait>=10&&s.flow![p.cell]<0)){
       // A sealed hole can be passed through our own ranks. Walk to the
       // outside of the file, then closeRanks makes room one step at a time.
-      s.flow=distances(g,posts,p=>p.team!==s.id)
+      s.flow=field(p=>p.team!==s.id)
     }
   }
   const f=s.flow
@@ -208,7 +226,7 @@ function spread(g:Game,p:Agent,x:number,y:number,mid:number){
   p.face=0;p.wait++
 }
 export function crowdStep(g:Game,p:Agent){
-  if(p.state==='gone'||p.state==='choir'||p.state==='rescue'||p.state==='relief')return
+  if(p.duty||p.state==='gone'||p.state==='choir'||p.state==='rescue'||p.state==='relief')return
   if(p.state==='wait'){
     if(g.tick<p.launch)return
     p.state='north'
@@ -237,7 +255,10 @@ export function crowdStep(g:Game,p:Agent){
     spread(g,p,x,y,mid)
     return
   }
-  if(p.route<0&&y<=26){
+  // In drill 02 the western march is occupying the crosswalk itself.
+  // Leave the actual column there until pressure opens space or the escort turns.
+  const destination=g.training?.lesson===1&&p.goal===0?31:26
+  if(p.route<0&&y<=destination){
     if(Math.abs(x+.5-mid)>9){p.state='watch';p.retired=true;return}
     p.face=0;p.wait++;return
   }
@@ -262,15 +283,16 @@ export function crowdStep(g:Game,p:Agent){
 // Validate the complete train before moving its tail. All members start
 // and finish this step together, including the rear of the facing line.
 export function press(g:Game,p:Agent,dir:number,delay=3){
-  if(p.due>g.tick||p.injured||p.team<0&&p.state!=='north')return false
+  if(p.duty||p.due>g.tick||p.injured||p.team<0&&p.state!=='north')return false
   const shove=p.team>=0,dv=deltas[dir],train=[p]
   let k=p.cell+dv
   while(!free(g,k)){
     const a=g.people[g.occ[k]]
-    if(!a||a.due>g.tick||a.injured||train.length>18)return false
+    if(!a||a.duty||a.due>g.tick||a.injured||train.length>18)return false
     if(shove?a.team>=0||a.state!=='north':a.team<0)return false
     train.push(a);k+=dv
   }
+  if(g.training&&train.some(a=>reserved(g,a,a.cell+dv)))return false
   for(let j=train.length-1;j>=0;j--){
     const a=train[j]
     move(g,a,a.cell+dv,delay)

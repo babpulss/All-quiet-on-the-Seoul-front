@@ -33,7 +33,9 @@ test('request is charged once, and support must actually arrive before the third
   advance(b, 260)
   expect(t.joined).toBe(true)
   expect(g.zones[1].held).toBe(true)
+  g.zones[1].held=false
   b.escort(0)
+  expect(t.guard).toBeTruthy()
   advance(b, 800)
   expect(g.end).toBe('rescued')
   b.leave()
@@ -102,6 +104,7 @@ test('central evidence requires the scene, eight uninterrupted seconds and one p
   b.reinforce()
   expect(t.attention).toBe(83)
   b.escort(2)
+  expect(t.guard).toBeTruthy()
   advance(b, 850)
   expect(g.end).toBe('rescued')
   b.leave()

@@ -4,7 +4,7 @@ import {landscape,chart,fill,line,label,surface,type Paint} from './ground'
 import {X,Y,camera,project} from './projection'
 import {coach,nightStreet} from './city'
 import {broadcast,areas,clamp,col,row,position,turnTick,type Game,type Shot,type Bus,type Agent} from './world'
-import {routes,overlay,type Focus} from './markers'
+import {routes,overlay,shieldArc,type Focus} from './markers'
 import {Street} from './street'
 import {Backdrop} from './backdrop'
 import {briefTime} from './story'
@@ -164,7 +164,7 @@ export class Scene{
       if(!last&&y>bus.y+36*bus.scale){
         this.vehicle(c,shot.bus,time,drill);last=true
       }
-      const inMotion=p.due>time,guard=p.team>=0||p.state==='rescue'||p.state==='relief',s=p.team>=0?live?.squads[p.team]:null
+      const inMotion=p.due>time,guard=p.team>=0||p.state==='rescue'||p.state==='relief',s=p.team>=0&&!p.duty?live?.squads[p.team]:null
       const role=p.role
       const scale=(guard?.79:.696+(p.offset%9)*.008)*item.scale
       const advance=p.lastAdvance>=0?time-p.lastAdvance:Infinity
@@ -180,13 +180,19 @@ export class Scene{
         const distance=Math.hypot(col(p.cell)-col(p.from),row(p.cell)-row(p.from))
         ms=lookup(role).ms.move*((p.strides-distance+distance*q)*.5+p.offset/100)
       }
-      if(p.state==='return'&&time<p.turnAt+20){
+      const incident=live?.training?.incident
+      if(incident?.phase==='open'&&incident.actor===p){
+        clip='act'
+        frame=clamp(Math.floor(time*1.1)%12,0,11)
+      }else if(drill&&p.braceUntil&&p.braceUntil>time&&!inMotion&&['shield','mobile','lead','candle'].includes(role)){
+        clip='brace';frame=clamp(Math.round(7+3*Math.sin((time-(p.engagedAt??0))*.52)),2,11)
+      }else if(p.state==='return'&&time<p.turnAt+20){
         if(role==='yellow'){
           clip='act';frame=clamp(Math.floor((time-p.turnAt)*.6),0,11)
         }else face=clamp(Math.floor((time-p.turnAt)*.21),0,4)
       }else if(s?.rally&&role==='chief'){
         clip='act';frame=clamp(Math.floor((13+time-s.rally)*.85),0,11)
-      }else if((guard&&role!=='chief'||p.state==='north'&&(role==='lead'||role==='candle'))&&
+      }else if(!p.duty&&(guard&&role!=='chief'||p.state==='north'&&(role==='lead'||role==='candle'))&&
         (advance<5||ready&&!inMotion&&(guard?!s?.rest&&(s?.contact||s?.rally||s?.advance):p.wait>0||time===0))){
         const forward=guard?p.cell>p.from:p.cell<p.from
         const press=s?.advance||!guard&&f&&f.crest>0&&time>=f.crest&&time<f.until
@@ -204,12 +210,13 @@ export class Scene{
         clip='act';frame=clamp(Math.floor((10+time-s.ready)*1.2),0,11)
       }else if(p.state==='north'&&!inMotion&&['lead','chant','march'].includes(role)&&Math.floor(ms/2600)%3===0)clip='act'
       else if(!inMotion&&role==='candle'&&Math.floor(ms/2300)%9===0)clip='act'
-      const px=x+(guard?0:((p.offset%7)-3)*.87),py=y+(guard?0:((p.offset%5)-2)*1.3)
+      const recoil=incident?.phase==='open'&&incident.other===p?Math.max(0,Math.sin((time-incident.start)*.58))*4:0
+      const px=x+recoil+(guard?0:((p.offset%7)-3)*.87),py=y+(guard?0:((p.offset%5)-2)*1.3)
       if(drill){
         face=(face+7)%8
-        if(guard&&p.team>=0&&selected.includes(p.team)){
+        if(p.duty==='guard'||guard&&p.team>=0&&selected.includes(p.team)){
           c.beginPath();c.ellipse(px,py,11*item.scale,5*item.scale,-.2,0,Math.PI*2)
-          c.strokeStyle='#ffda7cee';c.lineWidth=2;c.stroke()
+          c.strokeStyle=p.duty==='guard'?'#8bffe0':'#ffda7cee';c.lineWidth=2;c.stroke()
         }
       }
       this.sprites.draw(c,role,clip,face,ms,px,py,scale,{frame,variant:p.offset%6})
@@ -236,6 +243,7 @@ export class Scene{
     c.imageSmoothingEnabled=false
     c.drawImage(game?.training?(this.city??=nightStreet()):this.bg,0,0)
     this.street.road(c,ambient,quiet,game,focus?.hoverArea)
+    if(game?.training)shieldArc(c,game,shot.tick)
     this.people(c,shot,ambient,quiet,focus,game)
     this.backdrop.draw(c,this.sprites,ambient,game?.training?project:undefined)
     this.street.weather(c,shot,ambient,quiet,game)

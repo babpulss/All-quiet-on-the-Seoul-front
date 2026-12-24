@@ -1,10 +1,12 @@
 # 서울 전선 이상 없다
 
-**[지휘 훈련 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 세종로 사거리 · PC 브라우저
+**[지휘 훈련 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 서울 세종로 사거리 · PC 브라우저
 
-![4소대가 중앙으로 이동하는 세종로 사거리](docs/play/training-field.png)
+고립된 대원을 직접 감싸고 구호소까지 호송해. 훈련 04에서는 밀침이 발생했을 때 개입 여부를 결정할 수 있어.
 
-[기획서](docs/superpowers/specs/2026-12-24-rescue-rts-design.md) · [제작 순서](docs/superpowers/plans/2026-12-24-tutorials.md) · [실행 검증](docs/play/training.md)
+![중앙에서 고립된 네 명을 감싼 4소대](docs/play/training-field.png)
+
+[기획서](docs/superpowers/specs/2026-12-24-protective-escort-design.md) · [제작 순서](docs/superpowers/plans/2026-12-24-protective-escort.md) · [실행 검증](docs/play/training.md)
 
 ## 첫 플레이
 
@@ -14,10 +16,10 @@
 
 | 훈련 | 시작 상황 | 배울 조작 |
 | --- | --- | --- |
-| 01 끊긴 무전 | 중앙에 4명 고립 | `4 → B`로 중앙을 수복하고 `Z`로 호송해. `1 → A`로 서쪽을 열어 둬. |
-| 02 뒤처진 세 명 | 5명 복귀, 서측 통로 단절 | 서측을 수복하거나 `X`로 동측으로 돌려. 돌아가는 동안에는 중앙이 필요해. |
-| 03 증원 요청 | 주목도 60 | `2 → Q`로 지원을 요청해. 실제 합류와 거점 확보를 확인하고 호송해. |
-| 04 현장의 기록 | 주목도 92 | 중앙을 되찾고 현장 소대로 `E`를 눌러 8초간 채증해. `P`로 공개하면 주목도가 67로 내려가. |
+| 01 끊긴 무전 | 중앙에 4명 고립 | 4소대를 선택하고 고립 대원을 우클릭하거나 `G`를 눌러. **보호 4/4명**이 되면 서측 구호소를 누르거나 `Z`로 출발해. `1 → A`로 서쪽 길을 열어. |
+| 02 뒤처진 세 명 | 5명 복귀, 서측 통로 단절 | 서측을 열거나 `X`로 동측으로 우회해. 출구를 지난 사람은 동행 인원과 함께 그쪽으로 계속 가. |
+| 03 증원 요청 | 주목도 60 | `2 → Q`로 지원을 요청해. 6명이 합류하면 구호소를 선택해. 가까운 소대가 보호를 맡아. |
+| 04 현장의 기록 | 주목도 92 | 중앙을 되찾고 현장 소대로 `E`를 눌러 8초간 채증해. `P`로 공개하면 주목도가 67로 내려가. 호송 중 밀침이 발생하면 개입 여부를 결정해. |
 
 마지막 대원이 구호소에 도착하면 바로 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. [구조 보고](docs/play/training-report.png)에서 귀환 경로를 확인하고 재시도하거나 다음 브리핑을 열 수 있어.
 
@@ -29,9 +31,11 @@
 | `Shift` + 번호 또는 클릭, 왼쪽 드래그 | 선택을 더하거나 빼고 여러 소대를 한꺼번에 선택해. |
 | `A` · `B` · `C` | 서측 계단 · 중앙 횡단보도 · 동측 출구로 지원해. |
 | 우클릭 · 오른쪽 드래그 | 횡단보도에서 우클릭하면 거점 지원, 빈 도로에서 우클릭하면 이동해. 오른쪽 버튼을 누른 채 끌어 대열의 폭과 방향을 정해. |
+| `G` · 고립 대원 우클릭 | 선택 소대에서 최대 16명이 대원을 감싸. 다른 소대에 같은 명령을 내리면 현장에서 인계해. 보호 소대를 먼저 빼면 다시 감쌀 때까지 멈춰. |
 | `Z` · `X` | 서측 · 동측 호송. 첫 훈련에서는 서측만 쓸 수 있어. |
 | `Q` | 선택한 소대에 12명 증원. 주목도 +16. 호출 후 60부터 출발 대기 4초, 80부터 10초, 100이면 경질돼. |
 | `E` · `P` | 중앙 현장의 채증 버튼 · 우측 하단 속보의 기록 공개 버튼. 채증 중 자리를 옮기면 중단돼. |
+| 분리·체포 | 04에서 위험 행동이 이어지는 동안 선택할 수 있어. 대원 2명이 빠지고 주목도가 18 올라. 100이면 한 번 더 확인해. 개입 없이도 구조할 수 있어. |
 | `R` · `F` | 후방 복귀 · 공용 버스 정차 위치 선택 |
 | `Space` · `Backspace` | 정지·재개 · 선택한 소대 명령과 호송 예약 취소 |
 | `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
@@ -96,7 +100,7 @@ bun test game/{selection,training,support-drill,camera,drill-radio}.test.ts game
 
 ## 제작과 출처
 
-- [훈련 설정](game/training.ts)에서 시작 위치와 목표를 골라. [구조 판정](game/rescue.ts)과 [증원·채증](game/support.ts)은 `world.ts`, `routing.ts`, `clash.ts`, `sim.ts`와 같은 격자에서 0.1초마다 계산해. `controller.ts`가 정지와 배속을 담당해.
+- [훈련 설정](game/training.ts)에서 시작 위치와 목표를 골라. [접촉](game/contact.ts), [원형 보호와 호송](game/protection.ts), [개별 사건](game/incident.ts), [증원·채증](game/support.ts)은 `world.ts`, `routing.ts`, `clash.ts`, `sim.ts`와 같은 격자에서 0.1초마다 계산해. `controller.ts`가 정지와 배속을 담당해.
 - `game/scene.ts`, `street.ts`, `backdrop.ts`, `markers.ts`에서 픽셀 전장과 명령을 그려. [유닛 제작 코드](art/units/)에서 12종의 기본 3동작과 4종의 충돌 자세를 8방향, 12프레임으로 생성해. 빌드하면 `Seoul-Front-Units.html` 도감과 시트 40장 및 기준점을 담은 `output/units/Seoul-Front-Sprites.zip`이 생겨. 살수차는 도감에만 나와.
 - `game/story.ts`, `film.ts`, `sound.ts`에 장면, 한국어 자막, 무전과 기사 출처를 정리했어. 도입부는 당시 보도를 참고해 사진과 중계 화면을 재구성했어. 여섯 배역의 목소리는 합성 음성이고 작전, 인물, 다음 날 신문은 창작이야.
 - [교전 설계](docs/superpowers/specs/2026-12-23-crossing-design.md) · [단편 기획과 자료 목록](docs/superpowers/specs/2026-12-23-seoul-front-pilot-design.md) · [두 진영 편성](docs/superpowers/specs/2026-12-23-seoul-front-units-design.md) · [실제 집회 결과를 다룬 6월 11일 MBC 뉴스데스크](https://imnews.imbc.com/replay/2008/nwdesk/article/2176084_30609.html)

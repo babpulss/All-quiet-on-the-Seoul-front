@@ -114,7 +114,7 @@ function ranks(g: Game, site: number): Rank[] {
   const assigned = squads.map(s => s.assigned)
   if (squads.length > 1) {
     const here = (s: Squad) =>
-      s.members.filter(a => col(a.cell) >= left && col(a.cell) < left + 18 && row(a.cell) >= 21 && row(a.cell) <= 41)
+      s.members.filter(a => !a.duty && col(a.cell) >= left && col(a.cell) < left + 18 && row(a.cell) >= 21 && row(a.cell) <= 41)
         .length
     const [first, next] = squads
     if (here(first) < 7 && here(next) > 16) {
@@ -127,7 +127,7 @@ function ranks(g: Game, site: number): Rank[] {
   for (let j = 0; j < 18; j++) {
     for (let y = 23; y <= 41; y++) {
       const a: Agent | undefined = g.people[g.occ[at(left + j, y)]]
-      if (!a) continue
+      if (!a || a.duty) continue
       if (a.state === 'north') tops[j] = Math.min(tops[j], y - 1)
       if (a.team < 0) continue
       const s = g.squads[a.team]

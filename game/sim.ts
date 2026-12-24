@@ -1,12 +1,15 @@
+import {resolveLine} from './deployment'
 import {areas,busCells,col,endTick,facilities,gaps,rank,restLine,row,signal,snapshot,turnTick,
   validLine,W,type Game,type Line,type Squad,type Agent,type Damage} from './world'
 import {cancelRecord,supportStep} from './support'
+import {incidentStep} from './incident'
+import {assignGuard,releaseGuard,readyToEscort,startEscort,closestTeam,cancelReplacement} from './protection'
 import {rescueStep} from './rescue'
 import {crowdStep,squadStep,free} from './routing'
 import {activeWave,clash,checkZones,lineUp} from './clash'
 export {ownership} from './clash'
 
-export type Move={kind:'place',squad:number,line:Line}|{kind:'rest',squad:number}|{kind:'support',squad:number,area:number}
+export type Move={kind:'protect',squad:number}|{kind:'place',squad:number,line:Line}|{kind:'rest',squad:number}|{kind:'support',squad:number,area:number}
 export type Command=Move|{kind:'escort',area:0|2}|{kind:'bus',slot:number}|{kind:'cancelBus'}
 function place(s:Squad,line:Line,tick:number,rest:boolean) {
   s.line={...line};s.post=rank(line);s.target=new Set(s.post)
@@ -36,6 +39,16 @@ function closeFormation(g:Game,site:number){
 }
 function direct(g:Game,s:Squad,c:Move){
   const old=s.site
+  if(c.kind==='protect'){
+    const t=g.training!
+    if(t.guard?.team===s.id){cancelReplacement(t.guard);return}
+    if(t.guard?.replacement===s.id)return
+    if(t.recorder===s.id)cancelRecord(g,s.id)
+    if(s.site!==1&&(!t.guard?.guards.length||s.rest))direct(g,s,{kind:'support',squad:s.id,area:1})
+    assignGuard(g,s.id)
+    return
+  }
+  if(g.training)releaseGuard(g,s.id)
   if(c.kind==='support'&&c.area===old)return
   if(g.training){
     cancelRecord(g,s.id)
@@ -45,7 +58,7 @@ function direct(g:Game,s:Squad,c:Move){
       if(c.kind==='rest')support.returning=true
     }
   }
-  const l=c.kind==='support'?supportLine(g,c.area,s.id):c.kind==='rest'?restLine(s.id):c.line
+  const l=c.kind==='support'?supportLine(g,c.area,s.id):c.kind==='rest'?restLine(s.id):resolveLine(g,c.line,s.id)!
   s.site=c.kind==='support'?c.area:-1
   s.assigned=++g.orders
   place(s,l,g.tick,c.kind==='rest')
@@ -59,7 +72,8 @@ export function reason(g:Game,c:Command){
     if(t.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '전원 출구 통과'
     if(t.lesson===2&&!t.joined)return '지원 분대를 먼저 합류시켜라'
     if(t.lesson===3&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하라'
-    if(t.exit===null&&!g.zones[1].held)return '중앙을 먼저 수복하라'
+    if(t.lesson===0)return readyToEscort(g)?'':'네 명을 먼저 보호하라'
+    if(!t.guard&&closestTeam(g)<0)return '보호할 소대를 배치하라'
     return ''
   }
   if(c.kind==='cancelBus')return g.bus.used||g.bus.slot<0?'취소할 차량이 없어':''
@@ -71,7 +85,12 @@ export function reason(g:Game,c:Command){
   }
   const s=g.squads[c.squad]
   if(!s)return '소대를 선택해 줘'
-  if(c.kind==='place'||c.kind==='rest')return validLine(g,c.kind==='rest'?restLine(c.squad):c.line)?'':'빈 도로에 대열을 지정하라'
+  if(c.kind==='protect'){
+    if(!g.training||g.training.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '구조 대상 없음'
+    if(s.site!==1&&!g.training.guard?.guards.length&&!validLine(g,supportLine(g,1,s.id)))return '진입할 공간이 없다'
+    return ''
+  }
+  if(c.kind==='place'||c.kind==='rest')return resolveLine(g,c.kind==='rest'?restLine(c.squad):c.line,c.squad)?'':'빈 도로에 대열을 지정하라'
   if(c.kind!=='support')return '지원할 곳을 선택해 줘'
   if(!Number.isInteger(c.area)||!areas[c.area])return '거점을 골라 줘'
   if(s.site===c.area)return ''
@@ -80,7 +99,8 @@ export function reason(g:Game,c:Command){
 export function order(g:Game,c:Command):string{
   const error=reason(g,c)
   if(error)return error
-  if(c.kind==='escort'){g.training!.exit=c.area;return ''}
+  if(g.training)g.training.confirm=null
+  if(c.kind==='escort'){startEscort(g,c.area);return ''}
   if(c.kind==='cancelBus'){g.bus.slot=-1;g.bus.launch=-1;g.bus.waiting=false;return ''}
   if(c.kind==='bus'){
     g.bus.slot=c.slot;g.bus.launch=g.tick+20
@@ -152,7 +172,7 @@ function pressure(g:Game){
   const near=[0,0]
   g.crowding.length=0
   for(const p of g.people){
-    if((p.state!=='north'&&p.state!=='return')||p.wait<3||p.due>g.tick||p.injured){
+    if(p.duty||(p.state!=='north'&&p.state!=='return')||p.wait<3||p.due>g.tick||p.injured){
       p.pressure=0;continue
     }
     const pushing=p.state==='return'||p.route>=0||g.tick>=100&&activeWave(g,g.fronts[p.goal])
@@ -221,7 +241,7 @@ export function step(g:Game){
   for(let j=216;j<g.people.length;j++)crowdStep(g,g.people[j])
   if(before<12&&g.homes===12)snapshot(g,'last')
   clash(g);stamina(g);pressure(g);checkZones(g)
-  if(g.training){supportStep(g);if(!g.end)rescueStep(g);return}
+  if(g.training){supportStep(g);if(!g.end){incidentStep(g);rescueStep(g)}return}
   g.lost=g.zones.some(z=>z.held)?0:g.lost+1
   if(g.lost>=100||g.tick>=endTick){
     g.end=g.lost>=100?'collapse':'time';snapshot(g,'end')

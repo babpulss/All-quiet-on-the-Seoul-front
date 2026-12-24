@@ -1,3 +1,4 @@
+import {fieldContact} from './contact'
 import {areas,at,col,row,signal,W,type Agent,type Exchange,type Game,type Zone} from './world'
 import {fieldSupport} from './support'
 import {move,press} from './routing'
@@ -18,12 +19,13 @@ function contact(g:Game,f:Exchange){
     let head:Agent|undefined,shield:Agent|undefined,depth=0
     for(let y=21;y<=48;y++){
       const p=occupant(g,at(x,y))
-      if(!p)continue
+      if(!p||p.duty)continue
       if(p.state==='north'){head=p;break}
       if(p.team>=0&&!g.squads[p.team].rest)shield=p
     }
     const touching=shield&&head&&head.cell===shield.cell+W&&shield.due<=g.tick&&head.due<=g.tick
     if(shield&&touching){
+      if(g.training)shield.frontAt=head!.frontAt=g.tick
       const s=g.squads[shield.team]
       if(!s.contact||s.site===f.id)s.contactSite=f.id
       s.contact++;hits++
@@ -33,11 +35,12 @@ function contact(g:Game,f:Exchange){
         const a=occupant(g,k)
         // occ reserves a destination at the beginning of a stride. Only
         // people already planted in an unbroken file transmit the load.
-        if(!a||a.team<0||a.due>g.tick)break
+        if(!a||a.duty||a.team<0||a.due>g.tick)break
         const s=g.squads[a.team]
         if(s.rest||s.site!==-1&&s.site!==f.id)break
         if(touching&&a.team!==shield.team){
           if(!s.contact&&(!s.backing||s.site===f.id))s.contactSite=f.id
+          if(g.training)a.frontAt=g.tick
           s.backing++
         }
         weights[a.team]++;depth++
@@ -67,7 +70,7 @@ function giveGround(g:Game,f:Exchange,files:File[]){
     const y=row(head.cell)
     for(let j=1;j<10;j++){
       const a=occupant(g,at(x,y+j))
-      if(a?.state!=='north'||!move(g,a,a.cell-W,3))break
+      if(a?.state!=='north'||a.duty||!move(g,a,a.cell-W,3))break
       a.due=g.tick+3;a.lastAdvance=g.tick
     }
     if(f.yieldAt<f.crest){
@@ -87,7 +90,7 @@ function heave(g:Game,f:Exchange,files:File[]){
     if(!press(g,shield,4))continue
     for(let j=1;j<=9;j++){
       const a=occupant(g,start-W*j)
-      if(!a||a.team<0||g.squads[a.team].rest||!move(g,a,a.cell+W,3))break
+      if(!a||a.duty||a.team<0||g.squads[a.team].rest||!move(g,a,a.cell+W,3))break
       a.due=g.tick+3;a.face=4;a.lastAdvance=g.tick
       a.holdUntil=a.due
     }
@@ -135,6 +138,7 @@ export function clash(g:Game){
   }
   announce(g)
   for(const f of g.fronts)resolve(g,f,contact(g,f))
+  if(g.training)fieldContact(g)
 }
 
 export function ownership(z:Zone,police:number,north:number,near=police){
@@ -148,7 +152,7 @@ export function ownership(z:Zone,police:number,north:number,near=police){
 export function checkZones(g:Game){
   const blue=[0,0,0],red=[0,0,0],near=[0,0,0]
   for(const p of g.people){
-    if(p.team<0&&p.state!=='north')continue
+    if(p.duty||p.team<0&&p.state!=='north')continue
     const k=p.due+p.moved>g.tick*2?p.from:p.cell
     const y=row(k),x=col(k)
     if(y<22||y>45)continue

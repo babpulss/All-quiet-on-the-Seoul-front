@@ -31,8 +31,8 @@ test('title to first command and escort gives a live objective in place of the h
   expect(before).not.toContain('21시까지')
   expect(before).not.toContain('브리핑 다시 보기')
   expect(before).not.toContain('증원 요청</button>')
-  c.battle.deploy(1)
-  c.battle.tick(21000, performance.now())
+  c['keyboard']({ code: 'KeyG', preventDefault() {} } as KeyboardEvent)
+  c.battle.tick(40000, performance.now())
   const action = render(c)
   expect(action).toContain('서측 호송')
   c.battle.escort(0)
@@ -106,7 +106,7 @@ test('an already selected reserve gets one direct instruction and no duplicate d
   c.train(0)
   const { battle } = c
   const hint = () => battle.hud.snapshot().drill!.hint
-  expect(hint()).toContain('B')
+  expect(hint()).toContain('우클릭')
   expect(hint()).not.toContain('선택')
   const field = render(c).split('id="theatre"')[1]
   expect(field).not.toContain('id="desk"')
@@ -119,6 +119,10 @@ test('an already selected reserve gets one direct instruction and no duplicate d
   battle.pick(3)
   battle.deploy(1)
   battle.tick(21000, performance.now())
+  expect(button(render(c), 'escort0')).toContain('disabled')
+  battle.protect()
+  battle.tick(17000, performance.now())
+  expect(render(c)).toContain('보호 4/4')
   expect(button(render(c), 'escort0')).not.toContain('disabled')
   expect(hint()).toContain('서측')
   c.front()
@@ -144,6 +148,19 @@ test('both map shelters follow the scheduled detour, cancellation and actual rel
   c.front()
 })
 
+test('the detour hint does not remove the platoon currently protecting the tail', () => {
+  const c = client()
+  c.train(1)
+  const b = c.battle,
+    t = b.session.game.training!
+  b.pick(0)
+  b.protect()
+  b.tick(26000, performance.now())
+  expect(t.guard?.team).toBe(0)
+  expect(t.blocked).toBe(0)
+  expect(b.hud.snapshot().drill!.hint).not.toContain('1소대로 A')
+  c.front()
+})
 test('the selected squad gets the reinforcement cost and a live count after departure', () => {
   const c = client()
   c.train(2)
@@ -221,18 +238,46 @@ test('the report counts arrivals by actual gate and keeps earlier evacuees separ
     g = b.session.game
   b.escort(2)
   b.deploy(1)
-  b.tick(19000, performance.now())
+  while (g.tick < 1200 && !g.end && !g.training!.people.every(p => p.rescueGate === 2))
+    b.tick(100, performance.now())
   expect(g.training!.people.every(p => p.rescueGate === 2)).toBe(true)
   expect(g.training?.home).toBe(5)
   expect(g.end).toBeNull()
   expect(render(c)).not.toContain('id="drillResult"')
-  b.tick(20000, performance.now())
+  b.tick(40000, performance.now())
   expect(g.training?.home).toBe(8)
   c['draw'](performance.now(), null!, { battle() {} } as unknown as Scene)
   const report = render(c).split('id="drillResult"')[1]
   expect(report).toContain('선발 5명')
   expect(report).toContain('동측 3명')
   expect(report).not.toContain('동측 8명')
+  c.front()
+})
+
+test('04 flags a specific action, previews the cost and reports it apart from the video', () => {
+  const c = client()
+  c.train(3)
+  const b = c.battle,
+    g = b.session.game
+  b.deploy(1)
+  b.tick(21500, performance.now())
+  b.record()
+  b.tick(8000, performance.now())
+  b.publish()
+  expect(render(c)).not.toContain('id="intervene"')
+  b.escort(0)
+  while (g.tick < 620 && !g.end && !g.training?.incident) b.tick(100, performance.now())
+  const field = render(c)
+  expect(field).toContain('id="intervene"')
+  expect(field).toContain('67 → 85')
+  b.intervene()
+  expect(render(c)).not.toContain('id="intervene"')
+  b.tick(120000, performance.now())
+  c['draw'](performance.now(), null!, { battle() {} } as unknown as Scene)
+  const report = render(c).split('id="drillResult"')[1]
+  expect(report).toContain('밀침')
+  expect(report).toContain('인계 완료')
+  expect(report).toContain('시민 부상')
   c.front()
 })
 

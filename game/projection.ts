@@ -44,7 +44,8 @@ export function siteAt(p:Point){
   })
 }
 export function centerOf(g:Game,i:number,tick=g.tick){
-  const people=g.squads[i].members
+  const squad=g.squads[i]
+  const people=g.training?squad.members.filter(a=>!a.duty):squad.members
   let x=0,y=0
   for(const a of people){const p=position(a,tick);x+=p.x;y+=p.y}
   return {x:x/people.length,y:y/people.length}

@@ -1,3 +1,5 @@
+import {posts} from './protection'
+import {resolveLine} from './deployment'
 import {fill,label,line,type Paint} from './ground'
 import {Y,centerOf,markers,markerBand,camera,project} from './projection'
 import {shelter} from './rescue'
@@ -65,6 +67,7 @@ function route(c:Paint,x:number,y:number,endX:number,endY:number,time:number,col
   c.restore()
 }
 function destination(g:Game,m:Move){
+  if(m.kind==='protect')return {...g.squads[m.squad].line,x:59,y:39}
   if(m.kind==='support')return supportLine(g,m.area,m.squad)
   return m.kind==='rest'?restLine(m.squad):m.line
 }
@@ -93,7 +96,14 @@ export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
     const hover=selected&&f.hoverArea>=0&&f.hoverArea!==s.site
     const pending=selected&&f.preview?groupLine(f.preview,selectedIds(f).indexOf(i)):null
     if(!q&&!hover&&!pending&&(!s.moving||s.arrived>36||s.advance||s.rally))continue
-    const l=pending??(hover?supportLine(g,f.hoverArea,i):q?destination(g,q):s.line)
+    const requested=pending??(hover?supportLine(g,f.hoverArea,i):q?destination(g,q):s.line)
+    const projected=pending||q?.kind==='place'?resolveLine(g,requested,i):requested
+    const l=projected??requested
+    if(g.training&&pending&&projected&&l.y!==requested.y){
+      const p=view(requested.x,requested.y),actual=view(l.x,l.y)
+      line(c,p.x,p.y,actual.x,actual.y,'#ff9265bb',2)
+      token(c,p.x,p.y+38,'전열에 맞춰 배치',amber)
+    }
     const from=centerOf(g,i,tick)
     const a=view(from.x,from.y),b=view(l.x,l.y)
     route(c,a.x,a.y,b.x,b.y,time,selected?amber:'#adf3fbab')
@@ -101,18 +111,57 @@ export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
     else if(q)token(c,b.x,b.y,String(i+1)+' 예약',amber)
   }
 }
+export function shieldArc(c:Paint,g:Game,tick:number){
+  const r=g.training?.guard
+  if(!r)return
+  const feet=posts(r).map(k=>{
+    const a=g.people[g.occ[k]],inPlace=a?.duty==='guard'&&r.guards.includes(a)
+    const q=inPlace?position(a,tick):point(k)
+    return {...project(q.x,q.y),safe:inPlace&&(r.formed||a.due<=tick)}
+  })
+  c.save()
+  c.beginPath()
+  for(const p of feet)c.lineTo(p.x,p.y)
+  c.closePath()
+  c.fillStyle=r.formed?'#5ee8b927':'#ffca6d10';c.fill()
+  c.lineWidth=3;c.strokeStyle='#ffdf91cf';c.setLineDash([5,6]);c.stroke()
+  c.setLineDash([])
+  feet.forEach((p,i)=>{
+    const q=feet[(i+1)%feet.length]
+    if(p.safe&&q.safe){
+      line(c,p.x,p.y,q.x,q.y,'#102129',7)
+      line(c,p.x,p.y,q.x,q.y,mint,4)
+    }
+  })
+  c.restore()
+}
 function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
   const t=g.training!
+  const event=t.incident
+  if(event&&['open','approach','escort','returning'].includes(event.phase)){
+    const active=event.phase==='open'
+    for(const person of [event.actor,...event.officers]){
+      if(person.state==='gone'||person!==event.actor&&!person.duty)continue
+      const pos=position(person,tick),p=project(pos.x,pos.y)
+      c.beginPath();c.ellipse(p.x,p.y,15,8,0,0,Math.PI*2)
+      c.strokeStyle='#15212d';c.lineWidth=7;c.stroke()
+      c.strokeStyle=person===event.actor?orange:amber;c.lineWidth=3;c.stroke()
+      if(person!==event.actor)continue
+      line(c,p.x,p.y-42,p.x,p.y-63,orange,3)
+      token(c,p.x,p.y-77,active?'밀침':event.phase==='approach'?'분리 중':'인계 중',orange)
+      if(active)line(c,p.x,p.y+10,p.x,p.y+128,'#ff9760cf',2)
+    }
+  }
   const people=t.people.filter(p=>p.state!=='gone').map(p=>{
     const pos=position(p,tick)
-    return {...project(pos.x,pos.y),worldX:pos.x,side:p.rescueGate??plan??t.exit}
+    return {...project(pos.x,pos.y),worldX:pos.x,protected:t.safe.includes(p.id),side:p.rescueGate??plan??t.exit}
   })
   if(!people.length)return
   const first=people[0]
   for(const side of [0,2] as const){
     if(t.lesson===0&&side===2)continue
     const aim=shelter(side),{x,y}=project(aim.x,aim.y)
-    const color=plan===side?amber:g.zones[side].held?mint:orange
+    const color=plan===side?amber:t.blocked===side?orange:mint
     const lead=people.find(p=>p.side===side)
     if(lead){
       const ux=side===0?1:-1
@@ -122,8 +171,9 @@ function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
   const hot=t.blocked!==null
   const tint=hot?orange:mint
   for(const a of people){
-    const {x,y}=a
+    const {x,y}=a,tint=a.protected?mint:orange
     c.beginPath();c.ellipse(x,y,15,7,0,0,Math.PI*2)
+    if(a.protected){c.fillStyle='#66e6c58a';c.fill()}
     c.strokeStyle='#121827';c.lineWidth=6;c.stroke()
     c.strokeStyle=tint;c.lineWidth=3;c.stroke()
     for(const sign of [-1,1]){
@@ -131,11 +181,13 @@ function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
       line(c,x+sign*8,y-58,x,y-50,tint,4)
     }
   }
+  if(t.exit!==null&&t.guard||t.lesson!==0&&t.exit===null){
   const tail=t.exit===null?first:people.reduce((a,b)=>t.exit===0?a.worldX>b.worldX?a:b:a.worldX<b.worldX?a:b)
   const tx=clamp(tail.x,360,1590),ty=tail.y+85
   line(c,tx,ty-16,tail.x,tail.y+10,'#111827',5)
   line(c,tx,ty-16,tail.x,tail.y+10,tint,2)
-  token(c,tx,ty,(hot?'고립':t.exit===null?'구조 대기':'호송 중')+' '+people.length+'명',tint)
+  token(c,tx,ty,(t.exit===null?'고립':hot?'정체':!t.guard?.formed?'보호 중':'호송 중')+' '+people.length+'명',tint)
+  }
 
   for(const s of t.support)if(s&&!s.returning&&s.people.length){
     for(const p of s.people){

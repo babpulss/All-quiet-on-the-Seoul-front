@@ -121,6 +121,8 @@
 .training #areas .lost small {color:var(--danger)}
 .fieldOrders {position:absolute;z-index:2;inset:0;pointer-events:none;font-size:clamp(12px,1.02vw,19px)}
 .fieldOrders button {position:absolute;pointer-events:auto;background:#0c181af2;letter-spacing:-.02em;box-shadow:0 3px 10px #0005}
+#protect {translate:-50% -50%;padding:.34em .72em;display:flex;align-items:center;gap:.45em;font-size:1em;font-weight:750;border:1px solid currentColor;color:var(--clear);white-space:nowrap}
+#protect[data-prompt] {color:var(--order)}
 .fieldOrders .shelter {
   display:flex;align-items:center;flex-direction:column;gap:3px;translate:-50% -1.45em;
   color:var(--clear);border:none;padding:0;background:none;box-shadow:none
@@ -143,6 +145,10 @@
 .shelter[data-prompt] span,.shelter:hover:enabled span {color:#0c181a;background:var(--order);border-color:var(--order)}
 .shelter[data-prompt] kbd,.shelter:hover:enabled kbd {border-color:#16170e60}
 .shelter[data-prompt] svg {color:var(--order);box-shadow:0 0 0 4px #ffd16a47}
+#intervene {translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:.15em;padding:.5em .9em;color:#fff1d2;border:1px solid var(--danger);background:#261913f5;font-size:1em}
+#intervene strong {color:var(--danger);font-size:1.08em}
+#intervene span {font-size:.94em;font-variant-numeric:tabular-nums}
+#intervene:is(:hover,[data-danger]) {background:#64261a}
 #captureEvidence {
   left:50%;top:61%;translate:-50%;padding:.6em .82em;
   display:flex;align-items:center;gap:.48em;font-weight:740;border-color:var(--order);color:var(--order)

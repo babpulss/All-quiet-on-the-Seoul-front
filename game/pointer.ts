@@ -25,6 +25,16 @@ function hit({ session, focus }: Battle, pt: Point) {
     }
   return selected
 }
+function rescueHit(battle:Battle,pos:Point){
+  const g=battle.session.game
+  if(!g.training)return false
+  return g.training.people.some(a=>{
+    if(a.state==='gone')return false
+    const q=position(a,g.tick+battle.session.elapsed/100)
+    const foot=camera(g)(q.x,q.y)
+    return Math.abs(foot.x-pos.x)<17*foot.scale && pos.y>foot.y-43*foot.scale && pos.y<foot.y+10*foot.scale
+  })
+}
 function slot(point: Point) {
   return gaps.findIndex(x => Math.abs(point.x - x) <= 5 && point.y > 20 && point.y <= 40)
 }
@@ -66,7 +76,7 @@ export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
         battle.dirty = true
       }
     } else if (e.type === 'pointermove' && e.pointerType === 'mouse') {
-      const cursor = site >= 0 || hit(battle, pos) >= 0 ? 'pointer' : 'crosshair'
+      const cursor = site >= 0 || rescueHit(battle,pos) || hit(battle, pos) >= 0 ? 'pointer' : 'crosshair'
       if (training && focus.hoverArea !== site) {
         focus.hoverArea = site
         battle.dirty = true
@@ -94,6 +104,10 @@ export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
       shift
     )
     return
+  }
+  if(training&&!moved&&e.type==='pointerup'&&rescueHit(battle,pos)){
+    battle.cancelPointer()
+    return battle.protect()
   }
   if (training && !moved && site >= 0 && e.type === 'pointerup') {
     battle.cancelPointer()
