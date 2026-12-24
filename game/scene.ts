@@ -6,6 +6,7 @@ import {broadcast,areas,clamp,col,row,position,turnTick,type Game,type Shot,type
 import {routes,overlay,type Focus} from './markers'
 import {Street} from './street'
 import {Backdrop} from './backdrop'
+import {briefTime} from './story'
 import type {Session} from './controller'
 
 type Row={person:Agent,x:number,y:number}
@@ -19,13 +20,16 @@ function arrow(c:Paint,x:number,y:number,x1:number,y1:number,color:string,w=3,da
   for(const side of [-1,1])line(c,x1,y1,x1-16*Math.cos(rad+side*.54),y1-16*Math.sin(rad+side*.54),color,w)
   c.restore()
 }
+const siteMarks=[briefTime.sites,briefTime.center,briefTime.east]
+const squadMarks=[...siteMarks.map(t=>t+.2),briefTime.fourth]
 function mapSymbols(c:Paint,time:number){
   const accent='#145960',red='#9c4126'
-  if(time<6.2)return
+  if(time<briefTime.sites)return
+  const reporting=time>=briefTime.report
   for(const [idx,a] of areas.entries()){
-    const at=[6.2,8.25,10.05][idx]
+    const at=siteMarks[idx]
     if(time<at)continue
-    const xx=X(a.x),y=Y(a.y),lost=idx===1&&time>=24,tint=lost?red:accent
+    const xx=X(a.x),y=Y(a.y),lost=idx===1&&reporting,tint=lost?red:accent
     c.beginPath();c.strokeStyle=tint;c.lineWidth=4
     c.ellipse(xx,y,144,54,idx===0?-.05:.04,0,Math.PI*2*clamp((time-at)*1.8,0,1));c.stroke()
     if(lost){
@@ -36,30 +40,30 @@ function mapSymbols(c:Paint,time:number){
     const nameY=y
     fill(c,xx-103,nameY-26,206,52,tint)
     label(c,a.id+'  '+a.name,xx,nameY,25,'#fff8dd')
-    if(time>=12.6){
+    if(time>=briefTime.reserve){
       label(c,lost?'상실':'확보',xx,nameY-88,23,tint)
       arrow(c,xx,y+276,xx+10,y+90,red,5)
     }
   }
-  if(time>=11.7){
+  if(time>=briefTime.support){
     arrow(c,530,Y(37),763,Y(37),accent)
     arrow(c,1370,Y(37),1132,Y(37),accent)
   }
-  if(time>=6.4){
+  if(time>=squadMarks[0]){
     for(let i=0;i<4;i++){
-      if(time<[6.4,8.45,10.3,13][i])continue
+      if(time<squadMarks[i])continue
       const x=X([23,60,97,32][i])
-      const y=Y([35,time>=24?30:35,35,16][i])+(i===3?0:52)
+      const y=Y([35,reporting?30:35,35,16][i])+(i===3?0:52)
       const tint='#193951'
       fill(c,x-65,y-3,130,7,tint)
       fill(c,x-26,y,52,34,tint)
       label(c,String(i+1),x,y+16,24,'#fff4dc')
       if(i===3)label(c,'예비대',x,y-34,22,tint)
-      if(i===1&&time>=24)label(c,'조직력 60',x,y+60,22,red)
+      if(i===1&&reporting)label(c,'조직력 60',x,y+60,22,red)
     }
-    if(time>=14&&time<24)label(c,'남쪽에서 오는 행렬',960,840,25,red)
+    if(time>=briefTime.support&&!reporting)label(c,'남쪽에서 오는 행렬',X(41),732,25,red)
   }
-  if(time>=18.3&&time<24){
+  if(time>=briefTime.objective&&!reporting){
     c.save();c.translate(1460,760);c.rotate(-.065);c.strokeStyle=red;c.lineWidth=5;c.strokeRect(-223,-76,446,152)
     fill(c,-220,-73,440,146,'#eae0c4ee')
     label(c,'21시  /  3곳 중 2곳 확보',0,-21,31,red)
@@ -94,7 +98,7 @@ export class Scene{
     c.drawImage(this.paper,0,0)
     // Align the marks with the four spoken instructions on the map.
     mapSymbols(c,t)
-    if(t<6.2){
+    if(t<briefTime.sites){
       c.save()
       c.translate(1240,342);c.rotate(.046)
       fill(c,9,10,350,226,'#513b2044')
@@ -104,7 +108,7 @@ export class Scene{
       line(c,1238,395,1043,242,'#97563c',3)
       line(c,1043,242,981,144,'#97563c',3)
       c.strokeStyle='#97563c';c.lineWidth=4
-      c.beginPath();c.ellipse(960,120,47,40,.2,0,Math.PI*2*clamp((t-1)*1.5,0,1));c.stroke()
+      c.beginPath();c.ellipse(960,120,47,40,.2,0,Math.PI*2*clamp((t-briefTime.statue)*1.5,0,1));c.stroke()
     }
     c.restore()
   }

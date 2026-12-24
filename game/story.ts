@@ -1,5 +1,11 @@
 export type Voice={file:string,start:number,length:number,words:string}
 const take=(file:string,start:number,end:number,words:string):Voice=>({file,start,length:end-start,words})
+// The first 24 seconds of command.mp3 follow the briefing clock. The map
+// and the captions use the same marks, even when speech is disabled.
+export const briefTime={
+  statue:2.1,sites:5.8,center:7.48,east:9.14,
+  reserve:11.4,fourth:13.38,support:15.3,objective:18.7,report:24
+}
 export const voice:Record<string,Voice>={
   open:take('memo',0,5.23,'그날이요? 참 이상하죠. 그렇게 사람이 많았는데 딱 한 명이 생각나요.'),
   all:take('memo',5.75,11.56,'노란 잠바 입은 사람 있잖아요. 그 사람도 결국 저쪽으로 건너갔어요.'),
@@ -10,10 +16,10 @@ export const voice:Record<string,Voice>={
   may29:take('archive',9.98,17.63,'한 달도 안 돼서 집회는 서울광장까지 번졌고, 밤이 되자 사람들은 차도로 걸어 나왔습니다.'),
   june1:take('archive',17.92,25.43,'6월 첫날 새벽, 행진을 막아선 경찰과 시위대가 부딪쳤습니다. 물대포도 등장했습니다.'),
   june10:take('archive',25.86,35.68,'그리고 아흐레 뒤, 서울 한복판에 컨테이너로 쌓은 벽이 생겼습니다. 그날 저녁, 그 벽 앞에 모인 사람들은 노래를 불렀습니다.'),
-  map:take('command',0,5.96,'자, 여기 좀 봐요. 이순신 장군 동상 바로 밑에 이 사거리가 오늘 우리 구역이에요.'),
-  sites:take('command',6.12,12.74,'1소대는 왼쪽 계단, 2소대는 횡단보도, 3소대는 오른쪽 지하철 입구 맡아요.'),
-  reserve:take('command',13,18,'4소대는 나랑 같이 있다가 사람들 몰리는 쪽으로 바로 붙어 줘.'),
-  objective:take('command',18.27,23.62,'아홉 시에 교대합니다. 그때까지 세 군데 중에 두 군데는 꼭 지켜야 돼요.'),
+  map:take('command',0,5.56,'지도를 보십시오. 이순신 장군 동상 아래, 여기.'),
+  sites:take('command',briefTime.sites,11.25,'서쪽은 계단, 중앙은 횡단보도, 동쪽은 지하철 입구입니다.'),
+  reserve:take('command',briefTime.reserve,18.57,'한 소대씩 맡기고, 넷은 남겨 두십시오. 지원이 필요한 곳은 현장에서 판단합니다.'),
+  objective:take('command',briefTime.objective,23.25,'교대는 밤 아홉 시. 그때 두 곳을 확보하십시오.'),
   call:take('command',24,25.66,'3소대, 들리나?'),
   minute:take('command',26.1,28.54,'교대까지 1분 남았다!'),
   rally:take('orders',0.34,1.79,'방패 붙여!'),
@@ -48,10 +54,10 @@ const beats:Record<string,[number,string][]>={
   may29:[[4,'밤이 되자']],
   june1:[[1.52,'행진을'],[5,'물대포도']],
   june10:[[1.5,'서울 한복판에'],[5.52,'그날 저녁,']],
-  map:[[1.51,'이순신'],[3.84,'이 사거리가']],
-  sites:[[3.9,'3소대는']],
-  reserve:[[2.45,'사람들 몰리는']],
-  objective:[[1.73,'그때까지']],
+  map:[[briefTime.statue,'이순신']],
+  sites:[[briefTime.center-briefTime.sites,'중앙은'],[briefTime.east-briefTime.sites,'동쪽은']],
+  reserve:[[briefTime.fourth-briefTime.reserve,'넷은'],[briefTime.support-briefTime.reserve,'지원이']],
+  objective:[[2.08,'그때 두 곳을']],
   lostB:[[2.27,'지금 횡단보도']]
 }
 export function captionAt(key:string,t:number){
@@ -85,11 +91,11 @@ export const prologue=[
   cue(47.5,52,'title','reply','','','')
 ]
 export const brief=[
-  cue(0,6.2,'map','map','18:30','세종로 사거리','가상 작전'),
-  cue(6.2,13,'map','sites','18:30','세 곳을 확인한다','가상 작전'),
-  cue(13,18.3,'map','reserve','18:30','4소대는 예비대','가상 작전'),
-  cue(18.3,24,'map','objective','18:30','21시까지 두 곳 확보','가상 작전'),
-  cue(24,29,'map','lostB','20:53:50','중앙 횡단보도 상실','현장 인계')
+  cue(0,briefTime.sites,'map','map','18:30','세종로 사거리','가상 작전'),
+  cue(briefTime.sites,briefTime.reserve,'map','sites','18:30','소대별 담당 구역','가상 작전'),
+  cue(briefTime.reserve,briefTime.objective,'map','reserve','18:30','4소대는 예비대','가상 작전'),
+  cue(briefTime.objective,briefTime.report,'map','objective','18:30','21시까지 두 곳 확보','가상 작전'),
+  cue(briefTime.report,29,'map','lostB','20:53:50','중앙 횡단보도 상실','현장 인계')
 ]
 export function atTime(cues:Cue[],seconds:number){return cues.find(c=>seconds>=c.at&&seconds<c.to)}
 export const sources=[
