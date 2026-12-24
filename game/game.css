@@ -153,6 +153,7 @@ h1 span:last-child{margin-left:.2em}
 #theatre[data-film="end"] #film{background:linear-gradient(#060a11be,transparent 11%,transparent 88%,#050a11cc)}
 #filmHead{position:absolute;top:2.8%;right:3%;left:3%;display:flex;gap:8px;align-items:center;color:#fff;font-size:clamp(13px,1.05vw,20px)}
 #filmHead button{pointer-events:auto;background:#111a24b0;border-color:#ffffff44;height:36px;padding:0 .8em}
+#filmHead button.icon{padding:0}
 #filmHead button:hover{color:var(--sand)}
 #filmName{font-weight:680;margin-right:auto;letter-spacing:.13em;text-shadow:0 1px 4px #000}
 #slug{position:absolute;left:7%;bottom:25%;padding:1.1% 1.65%;color:#eeeade;background:#080d13e6;border-left:4px solid #dbba7a}
