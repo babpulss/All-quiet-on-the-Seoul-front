@@ -1,5 +1,5 @@
 import {join,resolve} from 'node:path'
-import {copyFile,mkdir,mkdtemp,rename,rm,readFile,stat} from 'node:fs/promises'
+import {mkdir,mkdtemp,rename,rm,readFile,stat} from 'node:fs/promises'
 import {pack} from './pack'
 
 type Item={path:string,size:number}
@@ -28,7 +28,6 @@ export function verifyWebBuild(html:string,listing:Item[]){
 const source=import.meta.dir
 const root=resolve(source,'..')
 const output=join(root,'output/game')
-const appName='Seoul-Front.app',macZip='Seoul-Front-Mac.zip'
 const staticZip='Seoul-Front-Cloudflare.zip'
 async function run(cmd:string[],cwd=source){
   const child=Bun.spawn(cmd,{cwd,stdout:'pipe',stderr:'pipe',env:{...process.env,COPYFILE_DISABLE:'1'}})
@@ -52,40 +51,13 @@ async function web(temp:string){
   await run(['unzip','-tq',zip])
   console.log('Cloudflare Pages',files.length,'files, largest',Math.max(...files.map(f=>f.size)),'bytes')
 }
-async function mac(temp:string){
-  const app=join(temp,appName),contents=join(app,'Contents')
-  const bin=join(contents,'MacOS'),res=join(contents,'Resources')
-  const iconset=join(temp,'Front.iconset')
-  await Promise.all([bin,res,iconset].map(path=>mkdir(path,{recursive:true})))
-  const binaries=['arm64','x86_64'].map(arch=>({arch,path:join(temp,arch)}))
-  await Promise.all([
-    copyFile(join(source,'mac/Info.plist'),join(contents,'Info.plist')),
-    copyFile(join(root,'Seoul-Front-Pilot.html'),join(res,'index.html')),
-    run(['xcrun','swift','mac/Icon.swift',iconset]).then(()=>run(['iconutil','-c','icns','-o',join(res,'Front.icns'),iconset])),
-    ...binaries.map(({arch,path})=>run(['xcrun','swiftc','-parse-as-library','-target',arch+'-apple-macosx13.0','-O','mac/SeoulFront.swift','-o',path]))
-  ])
-  const exe=join(bin,'SeoulFront')
-  await run(['xcrun','lipo','-create',...binaries.map(b=>b.path),'-output',exe])
-  await run(['codesign','--force','--sign','-',app])
-  const [archs]=await Promise.all([
-    run(['xcrun','lipo','-archs',exe]),
-    run(['codesign','--verify','--deep','--strict',app]),
-    run(['plutil','-lint',join(contents,'Info.plist')])
-  ])
-  if(archs.split(/\s+/).sort().join(' ')!=='arm64 x86_64')throw Error('Mac 아키텍처 누락 '+archs)
-  const archive=join(temp,macZip)
-  await run(['ditto','-c','-k','--keepParent','--norsrc',app,archive])
-  await run(['unzip','-tq',archive])
-  console.log('macOS arm64 + x86_64 · signature OK')
-}
-async function distribute(includeMac:boolean){
+async function distribute(){
   await mkdir(output,{recursive:true})
   const temp=await mkdtemp(join(output,'.build-'))
   try{
-    // Both bundles are derived independently from the same TypeScript entry.
-    const builds=await Promise.allSettled([web(temp),pack().then(()=>includeMac?mac(temp):undefined)])
+    const builds=await Promise.allSettled([web(temp),pack()])
     for(const build of builds)if(build.status==='rejected')throw build.reason
-    const publish=['cloudflare',staticZip,...(includeMac?[appName,macZip]:[])]
+    const publish=['cloudflare',staticZip]
     await Promise.all(publish.map(async name=>{
       const target=join(output,name)
       try{await rename(target,join(temp,'previous-'+name))}
@@ -96,4 +68,4 @@ async function distribute(includeMac:boolean){
     await rm(temp,{force:true,recursive:true})
   }
 }
-if(import.meta.main)await distribute(process.platform==='darwin'&&!process.argv.includes('--web'))
+if(import.meta.main)await distribute()

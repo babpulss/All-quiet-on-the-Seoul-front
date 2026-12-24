@@ -1,155 +1,299 @@
-import {voice,signals} from './story'
-import {broadcast,type Signal} from './world'
-import type {Files} from '../art/units/sprites'
-import {readMedia} from '../art/units/media'
-import {X,Y,type Camera} from './projection'
+import { voice, signals } from './story'
+import { areas, broadcast, clamp, endTick, turnTick, type Exchange, type Signal } from './world'
+import type { Files } from '../art/units/sprites'
+import * as Effect from 'effect/Effect'
+import * as Fiber from 'effect/Fiber'
+import * as FiberMap from 'effect/FiberMap'
+import { captureOwner, Lifetime } from './lifetime'
+import { AudioBank } from './audio-bank'
+import { X } from './projection'
 
-export function voiceForRadio(e:Signal){
-  const line=e.code==='secure'&&e.area===1?'capture':e.code==='loss'&&e.area===0?'west':
-    e.code==='loss'&&e.area===2?'east':signals[e.code]
-  if(!line)return null
-  const priority=['turn','minute','reply','call'].includes(e.code)?4:
-    ['secure','loss','firstHome'].includes(e.code)?3:['start','crowded'].includes(e.code)?2:1
-  return {line,priority}
+function spokenLine(e: Signal) {
+  const i = e.area ?? 1
+  if (e.code === 'approach') return ['westWarn', 'centerWarn', 'east'][i]
+  if (e.code === 'brace') return ['hold', 'advance', 'rally', 'heave'][Math.floor(e.tick / 97) % 4]
+  if (e.code === 'secure' && i === 1) return 'capture'
+  if (e.code === 'loss') return ['west', 'lostB', 'east'][i]
+  return signals[e.code]
 }
-export function soundscape(cam:Camera){
-  const horizontal=(X(broadcast.x)-cam.x)*cam.zoom/960
-  const distance=Math.hypot(horizontal,(Y(broadcast.y)-cam.y)*cam.zoom/480)
-  return {music:Math.max(.1,.7/(1+.5*distance)),pan:Math.max(-1,Math.min(1,horizontal*.59)),steps:.072+.078*(cam.zoom-1)}
+export function voiceForRadio(e: Signal) {
+  const line = spokenLine(e)
+  if (!line) return null
+  const priority = ['turn', 'minute', 'reply', 'call'].includes(e.code)
+    ? 4
+    : ['secure', 'loss', 'firstHome', 'brace'].includes(e.code)
+      ? 3
+      : ['start', 'crowded', 'approach'].includes(e.code)
+        ? 2
+        : 1
+  return { line, priority }
+}
+const effectsOnly = new Set(['counter', 'impact', 'yield', 'relief', 'music', 'wave', 'lull'])
+// A subtitle and its spoken line share the same airtime. A report of
+// equal priority waits for the next opening instead of cutting a word.
+export class Radio {
+  private until = 0
+  private level = 0
+  private last = new Map<string, number>()
+  accept(e: Signal, now: number, speed = 1) {
+    if (effectsOnly.has(e.code)) return false
+    const cue = voiceForRadio(e)
+    const priority =
+      cue?.priority ??
+      (e.code === 'final'
+        ? 4
+        : ['loss', 'secure', 'retreat', 'injury', 'facility', 'firstHome', 'allHome'].includes(e.code)
+          ? 3
+          : 1)
+    if (now < this.until && (priority < 4 || priority <= this.level)) return false
+    if (cue && priority < 4) {
+      // Leave the last bar of the song, the dialogue and handover clear.
+      const end = e.tick + (voice[cue.line].length + 0.1) * 10 * speed
+      if ((e.tick < turnTick && end >= 2100) || (e.tick < 3100 && end >= 3100) || end >= endTick) return false
+    }
+    if (cue && now - (this.last.get(cue.line) ?? -Infinity) < (e.code === 'brace' ? 17000 : 9500)) return false
+    if (cue) this.last.set(cue.line, now)
+    this.level = priority
+    this.until = now + (cue ? voice[cue.line].length * 1000 + 40 : 1300)
+    return true
+  }
+  clear() {
+    this.until = 0
+    this.level = 0
+    this.last.clear()
+  }
+}
+export const soundscape = { music: 0.48, pan: (X(broadcast.x) - 960) / 1600, steps: 0.092 }
+export function waveMix(area: number, ticksLeft: number) {
+  const length = clamp(ticksLeft * 0.1, 0, 3.9)
+  return { pan: (X(areas[area].x) - 960) / 1024, start: 4.24 - length, length }
+}
+class AudioScene extends Lifetime {
+  readonly waves = this.runSync(FiberMap.make<number, void, never>())
 }
 
+type Lead = { crest: number; speed: number }
+type Placement = { pan: number; delay?: number; area?: number }
 export class Sound {
-  private context?:AudioContext
-  private buffers=new Map<string,Promise<AudioBuffer|null>>()
-  private active=new Set<AudioBufferSourceNode>()
-  private generation=0
-  private speech=0
-  private lastCall?:AudioBufferSourceNode
-  private bed?:GainNode
-  private master?:GainNode
-  private steps?:GainNode
-  private stage?:GainNode
-  private target?:StereoPannerNode
-  private camera:Camera={zoom:1,x:960,y:480}
-  private priority=0
-  private hold=false
-  muted=false
-  private files:Files
-  constructor(files:Files){this.files=files}
-  unlock(){
-    if(!window.AudioContext)return
-    if(!this.context){
-      this.context=new AudioContext()
-      this.master=this.context.createGain()
-      this.master.gain.value=this.muted?0:.85
+  private context?: AudioContext
+  private bank?: AudioBank
+  private readonly withOwner = captureOwner()
+  private scene = new AudioScene()
+  private speech?: { fiber: Fiber.Fiber<void>; priority: () => number }
+  private spoken = true
+
+  enableSpeech(enabled: boolean) {
+    this.spoken = enabled
+    if (!enabled) this.stopVoice()
+  }
+
+  private stopVoice() {
+    if (!this.speech) return
+    const { fiber } = this.speech
+    this.speech = undefined
+    Effect.runFork(Fiber.interrupt(fiber))
+  }
+
+  private bed?: GainNode
+  private master?: GainNode
+  private leads = new Map<number, Lead>()
+  private hold = false
+  muted = false
+  private files: Files
+  constructor(files: Files) {
+    this.files = files
+  }
+  clock() {
+    return this.context ? this.context.currentTime * 1000 : performance.now()
+  }
+  unlock() {
+    if (typeof window === 'undefined' || !window.AudioContext) return
+    if (!this.context) {
+      const context = new AudioContext()
+      this.context = context
+      this.bank = this.withOwner(() => new AudioBank(this.files, context))
+      this.master = this.context.createGain()
+      this.master.gain.value = this.muted ? 0 : 0.85
       this.master.connect(this.context.destination)
-      this.bed=this.context.createGain()
+      this.bed = this.context.createGain()
       this.bed.connect(this.master)
     }
-    if(!this.hold)void this.context.resume().catch(()=>{})
+    if (!this.hold) void this.context.resume().catch(() => { })
   }
-  private decode(key:string){
-    const ctx=this.context
-    if(!ctx||!this.files[key])return Promise.resolve(null)
-    const prior=this.buffers.get(key)
-    if(prior)return prior
-    const data=readMedia(this.files[key],async url=>{
-      const response=await fetch(url)
-      if(!response.ok)throw Error('audio '+response.status)
-      return ctx.decodeAudioData(await response.arrayBuffer())
-    }).catch(()=>{
-      // Share in-flight work, but let the next cue retry a failed preload.
-      this.buffers.delete(key)
-      return null
-    })
-    this.buffers.set(key,data)
-    return data
+
+  prepare(names: string[]): Effect.Effect<void> {
+    const bank = this.bank
+    if (!bank) return Effect.void
+    return Effect.forEach(names, name => bank.load(name), { concurrency: 'unbounded', discard: true })
   }
-  prepare(names:string[]){
-    if(this.context)void Promise.all(names.map(n=>this.decode(n)))
+
+  preload(names: string[]) {
+    this.scene.fork(this.prepare(names))
   }
-  listen(cam:Camera){
-    this.camera=cam
-    if(!this.context)return
-    const mix=soundscape(cam)
-    const now=this.context.currentTime
-    this.steps?.gain.setTargetAtTime(mix.steps,now,.09)
-    this.stage?.gain.setTargetAtTime(mix.music,now,.09)
-    this.target?.pan.setTargetAtTime(mix.pan,now,.09)
+
+  // Cue from the end of the recording. When speed changes mid-approach,
+  // trim only the lead-in, never time-stretch the crowd or a speaker.
+  sync(fronts: Exchange[], tick: number, speed: number, paused = false) {
+    for (const f of fronts) {
+      const old = this.leads.get(f.id),
+        left = paused ? 0 : (f.crest - tick) / speed
+      if (old && old.crest === f.crest && old.speed === speed && left > 0) continue
+      if (old) {
+        this.scene.runSync(FiberMap.remove(this.scene.waves, f.id))
+        this.leads.delete(f.id)
+      }
+      if (left < 1 || left > 39) continue
+      const lead: Lead = { crest: f.crest, speed }
+      this.leads.set(f.id, lead)
+      const { start, length, pan } = waveMix(f.id, left)
+      this.effect('wave', 0.66, start, length, false, 0, 1, { pan, area: f.id })
+    }
   }
-  mute(value:boolean){
-    this.muted=value
-    if(this.master&&this.context)this.master.gain.setTargetAtTime(value?0:.85,this.context.currentTime,.016)
+  mute(value: boolean) {
+    this.muted = value
+    if (this.master && this.context)
+      this.master.gain.setTargetAtTime(value ? 0 : 0.85, this.context.currentTime, 0.016)
   }
-  suspend(value:boolean){
-    this.hold=value
-    if(!this.context)return
-    void (value?this.context.suspend():this.context.resume()).catch(()=>{})
+  suspend(value: boolean) {
+    this.hold = value
+    if (!this.context) return
+    void (value ? this.context.suspend() : this.context.resume()).catch(() => { })
   }
-  reset(){
-    ++this.generation;++this.speech
-    for(const node of this.active)node.stop()
-    this.active.clear();this.lastCall=undefined;this.priority=0
-    this.steps=undefined;this.stage=undefined;this.target=undefined
-    if(this.context&&this.bed){this.bed.gain.cancelScheduledValues(this.context.currentTime);this.bed.gain.value=1}
+  reset() {
+    this.scene.close()
+    this.scene = this.withOwner(() => new AudioScene())
+    this.speech = undefined
+    this.leads.clear()
+    if (this.context && this.bed) {
+      this.bed.gain.cancelScheduledValues(this.context.currentTime)
+      this.bed.gain.value = 1
+    }
     this.suspend(false)
   }
-  async effect(key:string,volume:number,start=0,length=0,loop=false,call=0,rate=1){
-    const ctx=this.context
-    if(!ctx||!this.master||!this.bed)return
-    const token=this.generation,buffer=await this.decode(key)
-    if(!buffer||token!==this.generation||(call&&call!==this.speech))return
-    const source=ctx.createBufferSource(),gain=ctx.createGain()
-    source.buffer=buffer;source.playbackRate.value=rate;source.loop=loop
-    if(loop){source.loopStart=start;source.loopEnd=length?Math.min(start+length,buffer.duration):buffer.duration}
-    const now=ctx.currentTime
-    gain.gain.setValueAtTime(0,now)
-    gain.gain.linearRampToValueAtTime(volume,now+(loop?.45:.014))
-    source.connect(gain)
-    const positional=key==='stage'&&length===8
-    const pan=positional?ctx.createStereoPanner():undefined
-    if(pan){
-      this.target=pan;this.stage=gain
-      pan.pan.value=soundscape(this.camera).pan
-      gain.connect(pan);pan.connect(this.bed)
-    }else gain.connect(call?this.master:this.bed)
-    if(key==='steps'&&loop)this.steps=gain
-    this.active.add(source)
-    if(call){
-      this.lastCall?.stop()
-      this.lastCall=source
-      this.bed.gain.cancelScheduledValues(now)
-      this.bed.gain.setTargetAtTime(.34,now,.045)
-    }
-    source.onended=()=>{
-      this.active.delete(source)
-      if(this.lastCall===source){
-        this.priority=0;this.lastCall=undefined;this.bed?.gain.setTargetAtTime(1,ctx.currentTime,.20)
+
+  dispose() {
+    this.scene.close()
+    this.bank?.close()
+    this.bank = undefined
+    this.speech = undefined
+    this.leads.clear()
+    void this.context?.close().catch(() => { })
+    this.context = undefined
+    this.bed = this.master = undefined
+    this.scene = this.withOwner(() => new AudioScene())
+    this.hold = false
+  }
+
+  effect(key: string, volume: number, start = 0, length = 0, loop = false, call = 0, rate = 1, at?: Placement) {
+    const { context: ctx, bank, master, bed } = this
+    if (!ctx || !bank || !master || !bed) return
+    const startBy = ctx.currentTime + 0.18
+    let playing = false
+    const playback = Effect.gen({ self: this }, function* () {
+      const buffer = yield* bank.load(key)
+      if (!buffer) return
+      // Prefer the subtitle over a fragment that missed the beginning of its shot.
+      if (call && ctx.currentTime > startBy) return
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain()
+      source.buffer = buffer
+      source.playbackRate.value = rate
+      source.loop = loop
+      if (loop) {
+        source.loopStart = start
+        source.loopEnd = length ? Math.min(start + length, buffer.duration) : buffer.duration
       }
-      source.disconnect();gain.disconnect();pan?.disconnect()
+      const now = ctx.currentTime + (at?.delay ?? 0)
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(volume, now + (loop ? 0.45 : 0.014))
+      source.connect(gain)
+      const pan = at && ctx.createStereoPanner ? ctx.createStereoPanner() : undefined
+      if (pan) {
+        pan.pan.value = at!.pan
+        gain.connect(pan)
+        pan.connect(bed)
+      } else gain.connect(call ? master : bed)
+
+      if (call) {
+        bed.gain.cancelScheduledValues(now)
+        bed.gain.setTargetAtTime(0.53, now, 0.045)
+      }
+      // A playing source owns its connections until it ends or the scene closes.
+      yield* Effect.callback<void>(resume => {
+        source.onended = () => resume(Effect.void)
+        if (!loop && length) {
+          const end = now + length / rate
+          gain.gain.setValueAtTime(volume, end - 0.042)
+          gain.gain.linearRampToValueAtTime(0, end)
+          source.start(now, start, length)
+        } else source.start(now, start)
+        playing = true
+        return Effect.sync(() => {
+          source.onended = null
+          source.stop()
+        })
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            source.onended = null
+            source.disconnect()
+            gain.disconnect()
+            pan?.disconnect()
+            if (call) bed.gain.setTargetAtTime(1, ctx.currentTime, 0.2)
+          })
+        )
+      )
+    })
+    if (at?.area !== undefined) {
+      this.scene.runSync(FiberMap.run(this.scene.waves, at.area, playback))
+      return
     }
-    if(!loop&&length){
-      const end=now+length/rate
-      gain.gain.setValueAtTime(volume,end-.042)
-      gain.gain.linearRampToValueAtTime(0,end)
-      source.start(now,start,length)
-    }else source.start(now,start)
+    const fiber = this.scene.fork(playback)
+    if (!call) return
+    this.speech = { fiber, priority: () => (playing || ctx.currentTime <= startBy ? call : 0) }
+    fiber.addObserver(() => {
+      if (this.speech?.fiber === fiber) this.speech = undefined
+    })
   }
-  say(key:string,priority=1,rate=1){
-    const line=voice[key]
-    if(!line||!this.context||priority<this.priority&&this.lastCall)return
-    this.priority=priority
-    void this.effect(line.file,1,line.start,line.length,false,++this.speech,rate)
+
+  say(key: string, priority = 1, rate = 1) {
+    const line = voice[key]
+    if (!this.spoken || !line || !this.context || (this.speech && priority < this.speech.priority())) return
+    this.stopVoice()
+    this.effect(line.file, 1, line.start, line.length, false, priority, rate)
   }
-  radio(e:Signal,speed:number){
-    if(e.code==='busDrive')void this.effect('bus',.38)
-    if(e.code==='wave')void this.effect('rally',.23,5,7.7)
-    if(e.code==='music')void this.effect('stage',soundscape(this.camera).music,0,8)
-    if(e.code==='advance'||e.code==='rally')void this.effect('steps',.23,1,3)
-    const cue=voiceForRadio(e)
-    if(!cue||cue.priority<this.priority&&this.lastCall)return
-    void this.effect('squelch',.25,.50,.47)
-    const rapid=speed===2&&(e.code==='reply'||e.code==='call')
-    this.say(rapid?cue.line+'Fast':cue.line,cue.priority)
+
+  radio(e: Signal, announce: boolean) {
+    if (e.code === 'busDrive') this.effect('bus', 0.38)
+    if (e.code === 'wave') this.effect('rally', 0.21, 5, 7.7)
+    if (e.code === 'music') this.effect('stage', soundscape.music, 0, 8, false, 0, 1, soundscape)
+    if (e.code === 'brace' || e.code === 'impact' || e.code === 'counter') {
+      const area = e.area ?? 1,
+        where = waveMix(area, 0)
+      const brace = e.code === 'brace'
+      if (brace) this.effect('impact', 0.51, 0, 0.61, false, 0, 1, where)
+      else {
+        const beats = [1.59, 3.67, 5.92],
+          j = area + Math.floor(e.tick / 29)
+        for (const [offset, delay, level] of [
+          [0, 0, 0.81],
+          [-0.14, 0.092, 0.54],
+          [0.13, 0.24, 0.38]
+        ]) {
+          const index = (j + (offset < 0 ? 1 : offset > 0 ? 2 : 0)) % 3
+          this.effect('impact', level, beats[index], 0.99, false, 0, 1, { pan: where.pan + offset, delay })
+        }
+        if (e.code === 'impact') this.effect('wave', 0.57, 4.235, 6.5, false, 0, 1, where)
+        else {
+          this.effect('steps', 0.42, 1, 3.6, false, 0, 1, where)
+          this.effect('wave', 0.47, 4.2, 3.2, false, 0, 1, where)
+        }
+      }
+    }
+    if (!announce) return
+    const cue = voiceForRadio(e)
+    if (!cue || (this.speech && cue.priority < this.speech.priority())) return
+    this.effect('squelch', 0.25, 0.5, 0.47)
+    this.say(cue.line, cue.priority)
   }
 }

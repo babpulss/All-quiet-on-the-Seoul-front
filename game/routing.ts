@@ -1,19 +1,26 @@
-import {W,size,col,row,deltas,sector,at,areas,gaps,zoneFor,signal,type Game,type Agent,type Squad} from './world'
+import {W,size,col,row,deltas,sector,at,areas,gaps,signal,type Game,type Agent,type Squad} from './world'
 
 // A field is shared by people heading for the same opening. Recompute when the
 // road changes. A queue packed into a single typed array avoids a heap per cell.
 export function distances(g:Game,targets:number[],avoid?:(a:Agent)=>boolean){
-  const field=new Int16Array(size).fill(-1),q=new Int16Array(size)
+  // Keep the callback off the hot path for empty cells.
+  const occupants=avoid&&{occ:g.occ,people:g.people,avoid}
+  return distanceField(g.blocked,targets,undefined,occupants)
+}
+type Occupants=Pick<Game,'occ'|'people'>&{avoid:(a:Agent)=>boolean}
+export function distanceField(blocked:Uint8Array,targets:number[],field:Int16Array=new Int16Array(size),occupants?:Occupants){
+  field.fill(-1)
+  const q=new Int16Array(size)
   let head=0,tail=0
-  for(const k of targets)if(!g.blocked[k]&&field[k]===-1){
+  for(const k of targets)if(!blocked[k]&&field[k]===-1){
     q[tail++]=k;field[k]=0
   }
   while(head<tail){
     const k=q[head++]
     for(let i=0;i<8;i+=2){
       const n=k+deltas[i]
-      if(field[n]!==-1||g.blocked[n])continue
-      if(avoid&&g.occ[n]!==-1&&avoid(g.people[g.occ[n]]))continue
+      if(field[n]!==-1||blocked[n])continue
+      if(occupants&&occupants.occ[n]!==-1&&occupants.avoid(occupants.people[occupants.occ[n]]))continue
       field[n]=field[k]+1;q[tail++]=n
     }
   }
@@ -53,7 +60,8 @@ function seek(g:Game,a:Agent,f:Int16Array,delay:number,tx:number,ty:number){
 }
 
 function pace(s:Squad){
-  return (s.id===3&&s.moving&&s.contact===0?10/3.6:10/3)*(s.org<40?1.42:1)
+  if(s.rest)return 10/(s.org<25?3.5:4.7)
+  return (s.id===3&&s.moving?10/4.8:10/3.6)*(s.org<40?1.42:1)
 }
 // An empty place in the middle of a formation can be surrounded by arriving
 // guards. Pass that vacancy down a connected row, one neighbour at a time.
@@ -79,12 +87,34 @@ function closeRanks(g:Game,s:Squad,slot:number){
   }
   return false
 }
+// A returning platoon can be boxed in behind an unbroken friendly line.
+// Pass the spare place at the rear down the file. Never move a bystander,
+// a shield already in motion or a file with no space to fall back into.
+function fallBack(g:Game,p:Agent){
+  let k=p.cell-W
+  const file=[p]
+  while(!free(g,k)){
+    const a=g.people[g.occ[k]]
+    if(!a||a.team<0||a.due>g.tick||a.holdUntil>g.tick||file.length>9)return false
+    const other=g.squads[a.team]
+    if(other.rally||other.advance||other.rest)return false
+    file.push(a);k-=W
+  }
+  if(file.length===1)return false
+  for(const a of file.reverse()){
+    move(g,a,a.cell-W,3)
+    a.due=g.tick+3
+    if(a!==p)a.holdUntil=a.due+5
+    g.squads[a.team].flow=null
+  }
+  return true
+}
 export function squadStep(g:Game,s:Squad){
   const facing=sector(-Math.sin(s.line.angle),Math.cos(s.line.angle))
-  if(s.moving&&!s.advance&&!s.rally&&s.arrived>0){
+  if((s.moving||s.site>=0)&&!s.advance&&!s.rally&&s.arrived>0&&s.arrived<54){
     for(const slot of s.post)if(free(g,slot)&&closeRanks(g,s,slot))s.flow=null
   }
-  const shouldMove=s.members.filter(a=>!s.target.has(a.cell))
+  let shouldMove=s.members.filter(a=>!s.target.has(a.cell))
   s.arrived=54-shouldMove.length
   if(!shouldMove.length){
     for(const p of s.members)if(p.due<=g.tick)p.face=facing
@@ -93,11 +123,22 @@ export function squadStep(g:Game,s:Squad){
     s.moving=false;s.blocked=false
     return
   }
-  if(s.rally||s.advance||!s.moving&&s.org<20&&s.contact>0)return
-  if(!s.flow||g.tick%10===s.id){
+  if(!s.moving&&s.org<20&&s.contact>0)return
+  if(s.rally||s.advance){
+    const mid=areas[s.site]?.x??s.line.x
+    shouldMove=shouldMove.filter(p=>Math.abs(col(p.cell)+.5-mid)>9||row(p.cell)<21)
+    if(!shouldMove.length)return
+  }
+  if(!s.moving&&s.site>=0&&s.members.every(p=>s.target.has(p.cell)||p.holdUntil>g.tick||p.due>g.tick))return
+  if(!s.flow||g.tick%8===s.id){
     const vacancies=s.post.filter(k=>free(g,k))
     const posts=vacancies.length?vacancies:s.post
-    s.flow=distances(g,posts,p=>p.team>=0&&(p.team!==s.id||s.target.has(p.cell)))
+    s.flow=distances(g,posts,p=>p.team!==s.id||s.target.has(p.cell))
+    if(vacancies.length&&s.arrived&&shouldMove.some(p=>p.wait>=10&&s.flow![p.cell]<0)){
+      // A sealed hole can be passed through our own ranks. Walk to the
+      // outside of the file, then closeRanks makes room one step at a time.
+      s.flow=distances(g,posts,p=>p.team!==s.id)
+    }
   }
   const f=s.flow
   // The front row sets the pace; stragglers fill unclaimed places.
@@ -106,11 +147,11 @@ export function squadStep(g:Game,s:Squad){
   for(const p of shouldMove){
     if(p.due>g.tick||p.holdUntil>g.tick){walking++;continue}
     if(seek(g,p,f,pace(s),s.line.x,s.line.y))walking++
+    else if(s.rest&&p.wait>=20&&row(p.cell)>20&&f[p.cell]<0&&fallBack(g,p))walking++
     else p.wait++
   }
-  // A stalled formation never counts as deployed. Cancel its follow-up
-  // order even when a long approach ran out of time between steps.
-  if(s.moving&&walking===0&&(shouldMove.every(p=>p.wait>12)||g.tick-s.started>360)){
+  // Report blocked, hand-drawn lines. Area support keeps reforming as room opens.
+  if(s.moving&&s.site===-1&&!s.rest&&walking===0&&(shouldMove.every(p=>p.wait>12)||g.tick-s.started>360)){
     s.blocked=true;s.moving=false
     signal(g,'blocked',String(s.id+1)+'소대  ·  길이 막혀 대기 중')
   }
@@ -118,7 +159,9 @@ export function squadStep(g:Game,s:Squad){
 const exits=()=>[at(2,57),at(2,58),at(2,59),at(117,57),at(117,58),at(117,59)]
 function returnStep(g:Game,a:Agent){
   if(g.tick<a.turnAt+20||a.due>g.tick)return
-  const target=path(g,'return',exits,p=>p.team>=0||p.state==='watch'&&!p.retired)
+  const avoid=(p:Agent)=>p.team>=0||p.state==='watch'&&!p.retired
+  let target=path(g,'return',exits,p=>avoid(p)||p.state==='north'&&p.wait>3)
+  if(target[a.cell]<0)target=path(g,'crowdedExit',exits,avoid)
   if(target[a.cell]===0){
     g.occ[a.cell]=-1;a.state='gone';g.homes++
     if(g.homes===1)signal(g,'firstHome','셋  ·  한 분 나갑니다.')
@@ -151,6 +194,19 @@ function unoccupiedNorth(g:Game,p:Agent){
   const opts=[p.cell-W+dx,p.cell-W,p.cell-W-dx]
   if(!opts.some(k=>move(g,p,k,7)))p.wait++
 }
+// Supporters behind the first ranks take shorter, staggered steps in the
+// open street. They still occupy their cells when the front backs into them.
+function spread(g:Game,p:Agent,x:number,y:number,mid:number){
+  const phase=(p.id*.426+g.tick*(.004+.000025*p.offset))
+  const tx=mid+(p.id*31%29)-14+Math.round(3*Math.sin(phase))
+  const ty=44+p.offset%15+Math.round(Math.sin(phase*1.3)*4)
+  const dx=Math.sign(tx-x),dy=Math.sign(ty-y)
+  if(!dx&&!dy){p.face=0;p.wait=0;return}
+  const k=p.cell,delay=5+p.offset*.018
+  if(dx&&dy&&(free(g,k+dx)||free(g,k+W*dy))&&move(g,p,k+W*dy+dx,delay))return
+  if(dy&&move(g,p,k+W*dy,delay)||dx&&move(g,p,k+dx,delay))return
+  p.face=0;p.wait++
+}
 export function crowdStep(g:Game,p:Agent){
   if(p.state==='gone'||p.state==='choir')return
   if(p.state==='wait'){
@@ -163,47 +219,66 @@ export function crowdStep(g:Game,p:Agent){
     return
   }
   if(p.launch>g.tick||p.due>g.tick||p.holdUntil>g.tick)return
-  const k=p.cell,x=col(k),y=row(k),zone=zoneFor(k)
-  const target=areas[p.goal].x
-  if(zone>=0&&p.entered<0){p.entered=g.tick;p.goal=zone;p.route=-1}
-  if(p.entered>=0&&g.tick-p.entered<80){
-    p.face=0;return
+  const k=p.cell,x=col(k),y=row(k)
+  const f=g.fronts[p.goal],mid=areas[p.goal].x
+  if(f.regroup>g.tick&&p.route<0&&y<47+(p.offset%5)){
+    // Yield with the people behind the flag, then reform lower down the street.
+    const dx=Math.sign(x+.5-mid)||((p.offset%2)*2-1)
+    if(move(g,p,k+W,3.3)||Math.abs(x+.5-mid)<8&&move(g,p,k+W+dx,3.6))p.face=0
+    else p.wait++
+    return
   }
-  const leaving=p.entered>=0
-  if(leaving&&y<28){
-    p.state='watch';p.retired=true;p.wait=0;return
+  if(p.route>=0&&(y<=26||p.routeUntil<g.tick)){
+    p.route=-1
+    if(y<=26){p.state='watch';p.retired=true;return}
   }
-  if(p.route>=0&&(y<=26||p.routeUntil<g.tick))p.route=-1
-  const onSide=p.route>=0
-  const dest=onSide?gaps[p.route]:target
-  const ty=onSide?26:leaving?26:32
-  const width=onSide?2:leaving?9:7
-  const f=path(g,dest+'-'+ty+'-'+width,()=>line(dest,ty,width))
-  const speed=leaving?6.5:8.2+(p.offset%21)*.18
-  if(seek(g,p,f,speed,dest+((p.rank%7)-3)*1.4,ty))return
+  const closes=f.crest>0&&g.tick>=f.crest-114+(p.offset%22)&&g.tick<f.until
+  if(!closes&&p.route<0&&(p.rank>=31||p.launch>20)&&y>=36&&p.entered!==0){
+    spread(g,p,x,y,mid)
+    return
+  }
+  if(p.route<0&&y<=26){
+    if(Math.abs(x+.5-mid)>9){p.state='watch';p.retired=true;return}
+    p.face=0;p.wait++;return
+  }
+  const side=p.route>=0
+  const dest=side?gaps[p.route]:mid
+  const width=side?2:9
+  const ty=!side&&y>36&&Math.abs(x+.5-mid)>9?37:26
+  const field=path(g,dest+'-'+ty+'-'+width,()=>line(dest,ty,width))
+  const active=f.crest&&g.tick>=f.crest-38&&g.tick<f.until
+  const speed=active?2.4+p.offset*.012:closes?3.2+p.offset*.01:4.7+p.offset*.014
+  if(!side&&Math.abs(x+.5-mid)<9){
+    // Stay with the same file at the contact line. Otherwise people
+    // oscillate sideways and can never take a step back together.
+    if(move(g,p,k-W,speed))return
+    if(y<42){p.wait++;return}
+  }
+  if(seek(g,p,field,speed,dest+((p.rank%7)-3)*1.4,ty))return
   p.wait++
-  // A minority look sideways when their own approach has been blocked for two seconds.
-  if(!leaving&&!onSide&&y>=36&&p.wait>=20&&p.offset%5<2&&g.tick>=p.routeUntil)enterSide(g,p)
-  if(!leaving&&!onSide&&y>36&&p.wait>=35&&p.offset%5===2&&Math.abs(x-target)>4&&g.tick>=p.routeUntil){
-    const other=p.goal+(x<target?-1:1)
-    if(other>=0&&other<3){
-      p.goal=other;p.routeUntil=g.tick+200;p.wait=0
-    }
-  }
+  if(!side&&y>=38&&p.wait>=22&&p.offset%7===1&&g.tick>=p.routeUntil&&active)enterSide(g,p)
 }
 
-// Only step into an actual vacancy. Contacts never tunnel through people.
-export function press(g:Game,p:Agent,dir:number){
-  const dv=deltas[dir],to=p.cell+dv
-  if(g.blocked[to])return false
-  if(g.occ[to]>=0){
-    const before=g.people[g.occ[to]]
-    if(before.team>=0||before.state==='return'||before.state==='choir'||before.injured)return false
-    const retreat=[to+dv,to+deltas[(dir+2)%8],to+deltas[(dir+6)%8]]
-    if(!retreat.some(c=>move(g,before,c,6)))return false
-    before.holdUntil=g.tick+9
+// Validate the complete train before moving its tail. All members start
+// and finish this step together, including the rear of the facing line.
+export function press(g:Game,p:Agent,dir:number,delay=3){
+  if(p.due>g.tick||p.injured||p.team<0&&p.state!=='north')return false
+  const shove=p.team>=0,dv=deltas[dir],train=[p]
+  let k=p.cell+dv
+  while(!free(g,k)){
+    const a=g.people[g.occ[k]]
+    if(!a||a.due>g.tick||a.injured||train.length>18)return false
+    if(shove?a.team>=0||a.state!=='north':a.team<0)return false
+    train.push(a);k+=dv
   }
-  if(!move(g,p,to,8))return false
-  p.face=dir;p.lastAdvance=g.tick
+  for(let j=train.length-1;j>=0;j--){
+    const a=train[j]
+    move(g,a,a.cell+dv,delay)
+    a.due=g.tick+delay
+    a.lastAdvance=g.tick
+    a.face=j===0?dir:(dir+4)%8
+    a.holdUntil=g.tick+delay+(j?4:0)
+    if(a.team>=0)g.squads[a.team].flow=null
+  }
   return true
 }

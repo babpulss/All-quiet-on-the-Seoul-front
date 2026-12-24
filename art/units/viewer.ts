@@ -1,12 +1,12 @@
 import {previewFit} from './layout'
-import {units, clips, frames, sample, type Clip} from './catalog'
+import {units, motions, frames, braceMs, type Clip, type Motion} from './catalog'
 import {Sprites} from './sprites'
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const sprites=new Sprites(JSON.parse($('assets').textContent!))
 const scene=$<HTMLCanvasElement>('view'),g=scene.getContext('2d')!
 const slider=$<HTMLInputElement>('frame'),speed=$<HTMLSelectElement>('speed')
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
-let role=units[0],direction=3,clip:Clip='act',mode='single'
+let role=units[0],direction=3,clip:Motion='act',mode='single'
 let ms=0,duration=0,total=12,running=!reduced.matches,prev=0
 const compass=['북','북동','동','남동','남','남서','서','북서']
 const bg=document.createElement('canvas')
@@ -84,12 +84,16 @@ function toggle(on:boolean){
 function change(reset=true){
   const single=mode==='single',cmp=mode==='compare'
   if(reset)ms=0
-  duration=single?role.ms[clip]:cmp?18250:7950
+  const clips=motions(role.id)
+  if(!clips.includes(clip))clip='act'
+  const label=(c:Motion)=>c==='brace'?'충돌':role.labels[c]
+  duration=single?(clip==='brace'?braceMs:role.ms[clip]):cmp?18250:7950
   total=single?frames:Math.round(duration*.024)
   slider.max=String(total-1)
   $('name').textContent=single?role.name:cmp?'먼저 줄을 펴는 소대':'돌아선 사람들'
   $('tag').textContent=single?role.tag:cmp?'방패소대 · 기동소대':'03:40  /  세종로'
-  $('note').textContent=single?role.description:cmp?'가까운 길은 방패소대가 0.5초, 먼 길은 기동소대가 1초 앞선다. 기동소대는 멈춘 뒤 방패를 돌릴 시간이 필요하다.':'노란 바람막이가 먼저 돌아선다. 열한 명이 뒤따르고 마지막 사람은 한 박자 늦게 방향을 바꾼다.'
+  const note=clip!=='brace'?role.description:role.police?'뒷발을 고정하고 무릎으로 충격을 받는다. 앞줄이 함께 일어서며 방패를 민다.':'밀려드는 힘에 상체가 뒤로 젖혀지고, 앞발로 버티며 중심을 되찾는다.'
+  $('note').textContent=single?note:cmp?'가까운 길은 방패소대가 0.5초, 먼 길은 기동소대가 1초 앞선다. 기동소대는 멈춘 뒤 방패를 돌릴 시간이 필요하다.':'노란 바람막이가 먼저 돌아선다. 열한 명이 뒤따르고 마지막 사람은 한 박자 늦게 방향을 바꾼다.'
   document.querySelector<HTMLElement>('.rotate')!.hidden=!single
   $('actions').hidden=!single
   $('facing').textContent=compass[direction]
@@ -97,11 +101,11 @@ function change(reset=true){
   for(const el of document.querySelectorAll<HTMLElement>('[data-unit]'))el.setAttribute('aria-pressed',String(single&&el.dataset.unit===role.id))
   $('actions').replaceChildren(...clips.map(c=>{
     const b=document.createElement('button')
-    b.textContent=role.labels[c];b.setAttribute('aria-pressed',String(c===clip))
+    b.textContent=label(c);b.setAttribute('aria-pressed',String(c===clip))
     b.onclick=()=>{clip=c;change();($('actions').children[clips.indexOf(c)] as HTMLElement).focus()}
     return b
   }))
-  scene.setAttribute('aria-label',$('name').textContent+' '+(single?role.labels[clip]+' '+compass[direction]+'쪽':'비교 장면'))
+  scene.setAttribute('aria-label',$('name').textContent+' '+(single?label(clip)+' '+compass[direction]+'쪽':'비교 장면'))
   paint()
 }
 function rotate(n:number){

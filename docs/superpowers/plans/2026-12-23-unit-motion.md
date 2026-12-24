@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 첫 임무의 12개 역할을 여덟 방향에서 움직여 보고, 같은 프레임으로 단편 한 편을 완주한다. 오프라인 HTML, 맥 앱, Cloudflare Pages 전용 배포본을 만든다.
+**Goal:** 첫 임무의 12개 역할을 여덟 방향에서 움직여 보고, 같은 프레임으로 단편 한 편을 완주한다. 오프라인 HTML과 Cloudflare Pages 전용 배포본을 만든다.
 
 **Architecture:** 원본 관절 동작과 장비 형상을 비스듬한 직교 시점으로 투영해 픽셀로 그린다. 게임 판정과 독립된 스프라이트를 로컬 HTML과 PNG 꾸러미에서 함께 쓴다.
 
@@ -79,9 +79,9 @@
 
 ### Task 6: 실행본과 배포 묶음
 
-**Files:** 루트 `game/mac/`, `game/distribute.ts`, `game/distribute.test.ts`, `README.md`, `output/game/`
-**Interfaces:** 동일한 본편을 실행하는 맥 앱과 정적 파일. Cloudflare Pages용 ZIP의 루트에 index.html을 둔다.
+**Files:** 루트 `game/distribute.ts`, `game/distribute.test.ts`, `README.md`, `output/game/`
+**Interfaces:** 동일한 본편을 실행하는 오프라인 HTML과 정적 파일. Cloudflare Pages용 ZIP의 루트에 index.html을 둔다.
 
 - [x] ZIP 생성 전 검사에서 루트 문서·크기·개수·참조 파일·누락 오류를 검출한다.
-- [x] 로컬 번들을 읽는 Swift 앱과 분리된 정적 파일을 만든다. 비공개 원본이나 개발용 파일을 포함하지 않는다. 외부 배포는 하지 않는다.
-- [x] `bun game/distribute.ts && bun test`, 서명·번들 확인, 압축 무결성, 로컬 HTTP에서 브라우저 완주, 성능과 독립 검토를 수행한다. [결과와 재현 조건](../../play/verification.md)
+- [x] 오프라인 단일 HTML과 미디어가 분리된 웹 배포본을 만든다. 비공개 원본이나 개발용 파일을 포함하지 않는다. 외부 배포는 하지 않는다.
+- [x] `bun game/distribute.ts && bun test`, 두 버전의 게임 코드 비교, 압축 무결성, 로컬 HTTP에서 브라우저 완주, 성능과 독립 검토를 수행한다. [결과와 재현 조건](../../play/verification.md)

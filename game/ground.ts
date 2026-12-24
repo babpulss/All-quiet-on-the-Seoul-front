@@ -135,6 +135,33 @@ export function landscape(night:HTMLImageElement){
   }
   gate(c,38,499,false);gate(c,1726,499,true)
   for(const [x,s] of [[12,1],[34,1],[86,-1],[108,-1]])lamp(c,X(x),Y(34),s)
+  // Cross-street tyre arcs, old road paint and the small handbills which
+  // catch the street lamps. Draw into the static pavement once.
+  for(const [x,y,a] of [[115,590,-.34],[764,699,.11],[1185,781,-.24],[1350,595,.14],[284,732,-.15]]){
+    c.save();c.translate(x,y);c.scale(1,.48);c.rotate(a)
+    for(const w of [0,55])for(let i=0;i<7;i++){
+      c.strokeStyle='#0e112127';c.lineWidth=2
+      c.beginPath();c.arc(0,-552,555+w+i*2,.79,1.89);c.stroke()
+    }
+    c.restore()
+  }
+  for(const [a,b] of [[11,590],[175,566],[551,560],[683,732],[1149,737],[1506,670],[1658,544],[1824,662]]){
+    glow(c,a,b,200,247,'#ff963126')
+    for(let i=0;i<115;i++){
+      const r=rand(),w=rand()**2*58
+      fill(c,Math.floor(a-w/2+(rand()-.5)*73),Math.floor(b+(r-.47)*334),w,rand()*2+1,i%2?'#ffa73c10':'#c16f4226')
+    }
+  }
+  for(let j=0;j<190;j++){
+    const x=Math.round(rand()*1920),y=Math.round(574+rand()*320)
+    if(j%4===0){
+      c.save();c.translate(x,y);c.rotate((rand()-.5)*1.5)
+      fill(c,0,2,9,6,'#0a112888')
+      fill(c,-1,0,9,5,j%3?'#d3c5ac91':'#d3755693')
+      fill(c,0,1,6,2,'#2227374f')
+      c.restore()
+    }else fill(c,x,y,Math.round(rand()*6),2,'#edccb234')
+  }
   // Deep shadows on the approaches keep bodies visible without outlines on the ground.
   const vignette=c.createLinearGradient(0,835,0,960)
   vignette.addColorStop(0,'#10122200');vignette.addColorStop(1,'#0b101bad')

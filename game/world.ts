@@ -1,3 +1,5 @@
+import {CommandQueue} from './commands'
+
 // Map units are one walking place wide. Discrete cells are exclusive, while
 // interpolation, facing and footfall time are continuous at render time.
 export const W=120,H=80,size=W*H
@@ -35,13 +37,22 @@ export type CrowdState='north'|'wait'|'choir'|'watch'|'return'|'gone'|'duty'
 export type Agent={
   id:number,team:number,role:string,state:CrowdState,cell:number,from:number,moved:number,due:number,
   face:number,offset:number,goal:number,rank:number,launch:number,entered:number,wait:number,
-  pressure:number,injured:boolean,holdUntil:number,turnAt:number,escape:number,lastAdvance:number,
+  pressure:number,injured:boolean,holdUntil:number,turnAt:number,lastAdvance:number,
   retired:boolean,route:number,routeUntil:number,strides:number
 }
 export type Squad={
-  id:number,line:Line,org:number,post:number[],target:Set<number>,members:Agent[],flow:Int16Array|null,
-  arrived:number,settled:number,rest:boolean,rally:number,advance:number,nextQ:number,nextE:number,
-  ready:number,quiet:number,contact:number,moving:boolean,started:number,lastLow:number,blocked:boolean
+  site:number,assigned:number,id:number,line:Line,org:number,post:number[],target:Set<number>,members:Agent[],flow:Int16Array|null,
+  arrived:number,rest:boolean,rally:number,advance:number,
+  ready:number,quiet:number,contact:number,contactSite:number,backing:number,moving:boolean,started:number,lastLow:number,blocked:boolean
+}
+export type Exchange={
+  id:number,crest:number,force:number,edge:number,alert:number,until:number,
+  brace:number,rush:number,regroup:number,hit:number,defense:number,contact:number,
+  yieldAt:number,counters:number
+}
+function front(id:number):Exchange{
+  return {id,crest:0,force:0,edge:0,alert:-1,until:0,brace:0,rush:0,regroup:0,hit:-500,
+    defense:0,contact:0,yieldAt:0,counters:0}
 }
 export type Zone={held:boolean,police:number,north:number,progress:number}
 export type Bus={x:number,y:number,slot:number,launch:number,used:boolean,stopped:boolean,waiting:boolean,moved:number,ox:number,oy:number}
@@ -50,11 +61,12 @@ export type Mark='turn'|'last'|'damage'|'end'
 export type Signal={tick:number,code:string,message:string,area?:number}
 export type Shot={tick:number,people:Agent[],bus:Bus}
 export type Game={
-  tick:number,end:'collapse'|'time'|null,lost:number,squads:Squad[],people:Agent[],zones:Zone[],
+  commands:CommandQueue,
+  tick:number,fronts:Exchange[],end:'collapse'|'time'|null,lost:number,squads:Squad[],people:Agent[],zones:Zone[],
   bus:Bus,occ:Int16Array,blocked:Uint8Array,paths:Map<string,Int16Array>,events:Signal[],
   homes:number,turned:boolean,injuries:number,damage:Damage|null,wear:number[],broken:boolean[],
-  shots:Partial<Record<Mark,Shot>>,firstLoss:boolean,firstEvent:Signal|null,warnAt:number,
-  crowding:number[],busObstacle:number[],pathVersion:number
+  shots:Partial<Record<Mark,Shot>>,firstLoss:boolean,warnAt:number,
+  crowding:number[],busObstacle:number[],orders:number
 }
 export const restLine=(id:number):Line=>({x:[21,63,91,35][id],y:id===3?16:12,width:18,angle:0})
 export function rank(line:Line):number[]{
@@ -89,7 +101,6 @@ export function position(a:Agent,tick:number){
 export function signal(g:Game,code:string,message:string,area?:number){
   const e={tick:g.tick,code,message,area}
   g.events.push(e)
-  if(!g.firstEvent&&['loss','secure','injury','facility','turn'].includes(code))g.firstEvent=e
 }
 export function snapshot(g:Game,key:Mark){
   g.shots[key]={tick:g.tick,people:g.people.map(a=>({...a})),bus:{...g.bus}}
@@ -104,10 +115,11 @@ export function makeLine(a:Point,b:Point,previous=0):Line{
 export function newGame():Game{
   const bus:Bus={x:103,y:15,slot:-1,launch:-1,used:false,stopped:false,waiting:false,moved:-10,ox:103,oy:15}
   const g:Game={
-    tick:0,end:null,lost:0,squads:[],people:[],zones:areas.map((_,i)=>({held:i!==1,police:i===1?0:54,north:i===1?12:0,progress:0})),
+    commands:new CommandQueue(),
+    tick:0,fronts:areas.map((_,i)=>front(i)),end:null,lost:0,squads:[],people:[],zones:areas.map((_,i)=>({held:i!==1,police:i===1?0:18,north:i===1?12:0,progress:0})),
     bus,occ:new Int16Array(size).fill(-1),blocked:new Uint8Array(size),paths:new Map(),events:[],homes:0,
     turned:false,injuries:0,damage:null,wear:[0,0],broken:[false,false],shots:{},firstLoss:false,
-    firstEvent:null,warnAt:-200,crowding:[],busObstacle:busCells(bus),pathVersion:0
+    warnAt:-200,crowding:[],orders:0,busObstacle:busCells(bus)
   }
   for(let k=0;k<size;k++)if(!walkable(k))g.blocked[k]=1
   for(const cell of g.busObstacle)g.blocked[cell]=2
@@ -116,19 +128,20 @@ export function newGame():Game{
     const id=g.people.length
     const a:Agent={id,cell,from:cell,team,role,state,goal,launch,rank,
       moved:-20,due:0,face:team<0?0:4,offset:(id*97+13)%101,entered:-1,wait:0,pressure:0,injured:false,
-      turnAt:0,escape:0,holdUntil:0,retired:false,lastAdvance:-1,route:-1,routeUntil:0,strides:0}
+      turnAt:0,holdUntil:0,retired:false,lastAdvance:-1,route:-1,routeUntil:0,strides:0}
     g.occ[cell]=id;g.people.push(a)
     return a
   }
+  const bend=(x:number)=>Math.abs(x+.5-60)>=6?1:Math.abs(x+.5-60)<3?-1:0
   for(let i=0;i<4;i++){
-    const line:Line={x:[23,74,97,32][i],y:[35,39,35,16][i],angle:0,width:18}
-    const post=rank(line)
+    const line:Line={x:[23,60,97,32][i],y:[35,30,35,16][i],angle:0,width:18}
+    const post=rank(line).map(k=>i===1?k+bend(col(k))*W:k)
     const members=post.map((k,j)=>spawn(k,j===45?'chief':i===3?'mobile':'shield','duty',i,0,j))
-    g.squads.push({id:i,line,org:i===1?60:100,post,target:new Set(post),members,flow:null,arrived:54,rest:false,
-      settled:0,rally:0,advance:0,nextQ:0,nextE:0,ready:0,quiet:0,contact:0,moving:false,started:0,lastLow:-300,blocked:false})
+    g.squads.push({site:i===3?-1:i,assigned:0,id:i,line,org:i===1?60:100,post,target:new Set(post),members,flow:null,arrived:54,rest:false,
+      rally:0,advance:0,ready:0,quiet:0,contact:0,contactSite:-1,backing:0,moving:false,started:0,lastLow:-300,blocked:false})
   }
   for(let n=0;n<12;n++){
-    const a=spawn(at(57+n%6,31+Math.floor(n/6)),'lead','north',-1,1,n)
+    const a=spawn(at(54+n,31+bend(54+n)),'lead','north',-1,1,n)
     a.entered=0
   }
   for(let n=0;n<12;n++){
@@ -153,15 +166,15 @@ export function newGame():Game{
     const a=spawn(gather(n%2?108:2,11,10,17),'candle','watch')
     a.face=(n%2?4:2)+random(3)
   }
-  const groups=[[32,0],[16,400],[24,1000],[24,3100]]
+  const groups=[[56,0],[16,400],[14,1000],[10,2800]]
   for(const [wave,[count,time]] of groups.entries()){
     for(let j=0;j<count;j++)for(let lane=0;lane<3;lane++){
       const width=[24,27,30,35][wave]
       const x=areas[lane].x-Math.floor(width/2)
       const spot=wave?gather(x,[0,60,66,72][wave],width,[0,6,6,7][wave]):
-        gather(x+j%8*3,44+Math.floor(j/8)*4,3,4)
+        gather(areas[lane].x-9+(j*7)%18,(lane===1?32:37)+Math.floor(j/18)*(lane===1?2:4),1,lane===1?2:4)
       const role=j===0&&wave===0?'chant':j===2?'march':j%5===4?'lead':'candle'
-      const start=wave?time+Math.floor(j*200/count):j%5
+      const start=wave?time+Math.floor(j*110/count):j%5
       const person=spawn(spot,role,wave?'wait':'north',-1,lane,j,start)
       if(wave)person.face=[0,0,7,1,7,0,1][random(7)]
     }

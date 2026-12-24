@@ -1,33 +1,51 @@
-import {areas,clamp,makeLine,point,type Point,type Game} from './world'
+import {areas,clamp,makeLine,position,type Point,type Game} from './world'
+
 export const width=1920,height=960
 export const X=(x:number)=>x*16
 export const Y=(y:number)=>210+y*9
-export type Camera={zoom:number,x:number,y:number}
-export function fitCamera(scale:number,cx=960,cy=480):Camera{
-  const zoom=clamp(scale,1,3)
-  return {zoom,x:clamp(cx,960/zoom,width-960/zoom),y:clamp(cy,480/zoom,height-480/zoom)}
+export function screenPoint(rect:Pick<DOMRect,'left'|'top'|'width'|'height'>,x:number,y:number){
+  return {x:(x-rect.left)*width/rect.width,y:(y-rect.top)*height/rect.height}
 }
-export const viewPoint=(cam:Camera,x:number,y:number)=>({x:960+(X(x)-cam.x)*cam.zoom,y:480+(Y(y)-cam.y)*cam.zoom})
-export const worldPoint=(cam:Camera,x:number,y:number)=>({x:((x-960)/cam.zoom+cam.x)/16,y:((y-480)/cam.zoom+cam.y-210)/9})
-
-// Printed names are explicit destinations. A line drawn through or next to
-// them still uses the two endpoints, with no snapping to an objective.
-export function aim(a:Point,b:Point,previous:number,paper:boolean){
-  const line=makeLine(a,b,previous)
-  if(!paper||Math.hypot(b.x-a.x,b.y-a.y)>=2)return line
-  const marker=areas.find(site=>Math.abs(b.x-site.x)<=6.5&&Math.abs(b.y-25)<3)
-  if(!marker)return line
-  return {...line,x:marker.x,y:34}
+export function worldPoint(p:Point){return {x:p.x/16,y:(p.y-210)/9}}
+export const aim=makeLine
+export const sitePosition=(i:number)=>({x:X(areas[i].x),y:292})
+export function siteAt(p:Point){
+  return areas.findIndex((_,i)=>{
+    const a=sitePosition(i)
+    return Math.abs(p.x-a.x)<93&&Math.abs(p.y-a.y)<34
+  })
 }
-export function centerOf(g:Game,i:number){
+export function centerOf(g:Game,i:number,tick=g.tick){
   const people=g.squads[i].members
   let x=0,y=0
-  for(const a of people){const p=point(a.cell);x+=p.x;y+=p.y}
+  for(const a of people){const p=position(a,tick);x+=p.x;y+=p.y}
   return {x:x/people.length,y:y/people.length}
 }
-export function markPosition(g:Game,i:number,paper:boolean){
-  const p=centerOf(g,i)
-  if(paper)return {x:X(p.x),y:Y(p.y)+(i===3?32:p.y>35?38:68)}
-  const steer=areas.some(site=>Math.abs(site.x-p.x)<3&&p.y>26&&p.y<37)
-  return {x:X(p.x)+(steer?56:0),y:Y(p.y)-67}
+// Site names have a minimum font size. Reserve their actual height plus
+// the pointer below them, in canvas coordinates, when the view scales.
+export function markerBand(screenHeight:number,tagHeight:number,compact:boolean){
+  const scale=height/Math.max(screenHeight,1)
+  const y=sitePosition(1).y
+  return {
+    top:compact?0:y-26-(tagHeight/2+3)*scale,
+    bottom:y+26+(tagHeight/2+10)*scale
+  }
+}
+const defaultBand=markerBand(height,46,false)
+// The same pennant anchors are used for painting and hit testing. Place
+// them above the actual unit, including while units are exchanging places.
+export function markers(g:Game,tick=g.tick,band=defaultBand){
+  const points:Point[]=[]
+  for(const s of g.squads){
+    const p=centerOf(g,s.id,tick),x=X(p.x)
+    let y=Y(p.y)-78
+    if(y>band.top&&y<band.bottom)y=band.top&&y<sitePosition(1).y?band.top:band.bottom
+    let pos={x,y}
+    for(const dx of [0,-64,64,-128,128,-192,192]){
+      pos.x=clamp(x+dx,32,width-32)
+      if(!points.some(q=>Math.abs(q.x-pos.x)<56&&Math.abs(q.y-pos.y)<47))break
+    }
+    points.push(pos)
+  }
+  return points
 }

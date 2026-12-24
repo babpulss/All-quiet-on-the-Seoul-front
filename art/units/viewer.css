@@ -2,3 +2,5 @@
 @media(hover:hover) and (pointer:fine){button:hover{color:var(--warm)}.list button:hover{border-color:#91a39e}#play:hover{background:#ffe19c}}
 @media(max-width:850px){body{max-width:720px}header{height:56px}header span{display:none}main{display:flex;flex-direction:column;gap:10px;padding:9px 0 19px}article{order:-1}.list{grid-template-columns:repeat(6,minmax(0,1fr))}.list button{font-size:13px}h2{margin:6px 0}section+section{margin-top:15px}footer{font-size:12px}}
 @media(max-width:560px){header .brand{font-size:18px}nav{gap:17px;font-size:14px}.title h1{font-size:20px}#tag{font-size:12px}.rotate button{width:29px;height:30px;font-size:19px}#facing{font-size:12px;width:40px}.row{margin:12px 0}#actions button,select{font-size:13px;padding:8px}#note{font-size:14px;margin:10px 0}.list{grid-template-columns:repeat(3,1fr)}.list canvas{max-width:95px}footer span+span{display:none}.transport{gap:9px}output{font-size:12px}}
+
+@media(max-width:680px){.row,#actions{flex-wrap:wrap;gap:6px}#actions button{white-space:nowrap;padding:8px;font-size:13px}}

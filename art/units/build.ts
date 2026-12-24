@@ -1,7 +1,7 @@
 import {join} from 'node:path'
-import {units,clips} from './catalog'
+import {units,motions} from './catalog'
 const root=join(import.meta.dir,'../..'),out=join(root,'output/units'),folder=join(out,'sprites')
-const names=units.flatMap(u=>clips.map(c=>u.id+'-'+c))
+const names=units.flatMap(u=>motions(u.id).map(c=>u.id+'-'+c))
 const [result,html,css,entries]=await Promise.all([
   Bun.build({entrypoints:[join(import.meta.dir,'viewer.ts')],target:'browser',format:'iife',minify:true}),
   Bun.file(join(import.meta.dir,'viewer.html')).text(),Bun.file(join(import.meta.dir,'viewer.css')).text(),

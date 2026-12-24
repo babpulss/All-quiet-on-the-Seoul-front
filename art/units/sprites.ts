@@ -1,4 +1,4 @@
-import {lookup, sample, type Clip} from './catalog'
+import {lookup, sample, type Motion} from './catalog'
 import {readPicture} from './media'
 export type Files=Record<string,string>
 export type DrawOptions={frame?:number,shadow?:boolean,opacity?:number,variant?:number}
@@ -7,16 +7,18 @@ export class Sprites{
   private cache=new Map<string,HTMLImageElement>()
   private jackets=new Map<string,HTMLCanvasElement>()
   constructor(files:Files){this.sources=files}
-  async load(names=Object.keys(this.sources)){
+  async load(names=Object.keys(this.sources),signal?:AbortSignal){
     await Promise.all(names.map(async name=>{
       if(this.cache.has(name))return
-      this.cache.set(name,await readPicture(this.sources[name]))
+      const picture=await readPicture(this.sources[name],undefined,signal)
+      signal?.throwIfAborted()
+      this.cache.set(name,picture)
     }))
   }
   // Palette swaps apply only to the garment ramp of the generated crowd sprites.
   makeWardrobe(){
     const colors=[[111,133,160],[219,208,181],[71,68,89],[147,132,159],[83,118,112]]
-    for(const clip of ['idle','move'] as Clip[]){
+    for(const clip of ['idle','move','brace'] as const){
       const image=this.cache.get('candle-'+clip)
       if(!image)continue
       const c=document.createElement('canvas')
@@ -40,10 +42,10 @@ export class Sprites{
       })
     }
   }
-  draw(g:CanvasRenderingContext2D,id:string,clip:Clip,dir:number,ms:number,x:number,y:number,scale:number,options:DrawOptions={}){
+  draw(g:CanvasRenderingContext2D,id:string,clip:Motion,dir:number,ms:number,x:number,y:number,scale:number,options:DrawOptions={}){
     const u=lookup(id),image=this.cache.get(id+'-'+clip)
     if(!image?.naturalWidth)return
-    const frame=options.frame??sample(ms,u.ms[clip])
+    const frame=options.frame??(clip==='brace'?0:sample(ms,u.ms[clip]))
     const width=Math.round(u.w*scale),height=Math.round(u.h*scale)
     const dx=Math.round(x-u.ax*scale),dy=Math.round(y-u.ay*scale)
     const alpha=g.globalAlpha

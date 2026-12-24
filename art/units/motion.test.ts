@@ -39,3 +39,17 @@ test('stride has a fixed stance foot in world space and forward swing off ground
   expect(gait(1)).toEqual(gait(0))
   for(let i=0;i<100;i++) expect(Math.min(gait(i/100).height,gait(i/100+.5).height)).toBe(0)
 })
+
+test('the brace has a planted split stance, shock absorption, and an extended shove',()=>{
+  for(const id of ['shield','mobile','lead','candle']){
+    const rest=pose(id,'brace',0),load=pose(id,'brace',4/11)
+    const shock=pose(id,'brace',7/11),push=pose(id,'brace',1)
+    expect(rest.stance).toBe(0)
+    expect(load.stance).toBeGreaterThan(.9)
+    expect(shock.drop).toBeGreaterThan(load.drop)
+    expect(shock.lean).toBeLessThan(load.lean)
+    expect(push.lean).toBeGreaterThan(shock.lean+.21)
+    expect(push.reach).toBeGreaterThan(shock.reach+9)
+    expect(push.stance).toBeGreaterThan(.8)
+  }
+})

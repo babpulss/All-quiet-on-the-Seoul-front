@@ -1,0 +1,350 @@
+import * as Effect from 'effect/Effect'
+import * as Cause from 'effect/Cause'
+import * as FiberHandle from 'effect/FiberHandle'
+import { captureOwner, Lifetime } from './lifetime'
+import { Sprites, type Files } from '../art/units/sprites'
+import { readPicture } from '../art/units/media'
+import { Sound } from './sound'
+import { Film } from './film'
+import { TitleLights } from './night'
+import { chapter, type Reel } from './story'
+import { clamp } from './world'
+import { Scene, type Pictures } from './scene'
+import { Battle } from './battle'
+import { ViewStore } from './view'
+
+export type Panel = 'guide' | 'settings' | 'roster' | 'sources' | 'menu'
+export type Settings = { speech: boolean; sound: boolean; auto: boolean; flow: boolean; reduced: boolean }
+type Screen = 'front' | 'tactical' | 'log' | Reel
+export type Shell = {
+  screen: Screen
+  panel: Panel | null
+  settings: Settings
+  status: 'loading' | 'ready' | 'voice' | 'error'
+}
+export const isFilm = (screen: Screen): screen is Reel =>
+  screen === 'opening' || screen === 'brief' || screen === 'end'
+
+class Launches extends Lifetime {
+  readonly active = this.runSync(FiberHandle.make<void, never>())
+}
+
+export class Campaign {
+  readonly shell: ViewStore<Shell>
+  readonly battle: Battle
+  private readonly sound: Sound
+  private resumeOnClose = false
+  private lastTime = 0
+  private readonly withOwner = captureOwner()
+  private launches?: Launches
+  private requestId = 0
+  sprites!: Sprites
+  film!: Film
+
+  constructor(
+    private files: Files,
+    reduced = false
+  ) {
+    this.sound = new Sound(files)
+    this.battle = new Battle(this.sound)
+    this.shell = new ViewStore<Shell>({
+      screen: 'front',
+      panel: null,
+      status: 'loading',
+      settings: { speech: true, sound: true, auto: true, flow: true, reduced }
+    })
+  }
+
+  private change(values: Partial<Shell>) {
+    this.shell.publish({ ...this.shell.snapshot(), ...values })
+  }
+
+  configure(key: keyof Settings, value: boolean) {
+    if (key === 'speech') this.sound.enableSpeech(value)
+    if (key === 'sound') this.sound.mute(!value)
+    if (key === 'flow') this.battle.flow(value)
+    if (key === 'auto') this.battle.session.auto = value
+    if (key === 'reduced') {
+      if (this.film) this.film.reduced = value
+      this.battle.dirty = true
+    }
+    this.change({ settings: { ...this.shell.snapshot().settings, [key]: value } })
+  }
+
+  private show(screen: Screen) {
+    const request = this.requestId
+    const { settings } = this.shell.snapshot()
+    this.resumeOnClose = false
+    if (screen === 'front' || screen === 'end') this.battle.leave()
+    this.sound.reset()
+    if (screen === 'brief') this.battle.cancelPointer()
+    if (request !== this.requestId) return
+    if (screen === 'tactical') this.battle.dirty = true
+    this.lastTime = performance.now()
+    if (isFilm(screen)) {
+      this.film.reduced = settings.reduced
+      this.film.start(screen, this.battle.session.game, this.battle.firstReport)
+      if (request !== this.requestId) return
+    }
+    if (screen === 'tactical') this.sound.effect('plaza', 0.23, 1.2, 34, true)
+    if (screen === 'front') this.sound.effect('evening', 0.3, 1.6, 28.8, true)
+    this.change({ screen, panel: null, status: 'ready' })
+  }
+
+  private cancelStart() {
+    this.requestId++
+    this.launches?.close()
+    this.launches = undefined
+  }
+
+  front() {
+    this.cancelStart()
+    this.film.sheet = undefined
+    this.show('front')
+  }
+
+  start(opening = false) {
+    const { settings, status } = this.shell.snapshot()
+    if (status === 'loading' || status === 'error') return
+    const request = ++this.requestId
+    const group = (this.launches ??= this.withOwner(() => new Launches()))
+    const { sound } = this
+    sound.unlock()
+    const wait = opening && settings.speech && settings.sound
+    if (wait) {
+      this.change({ status: 'voice' })
+      if (request !== this.requestId) return
+    }
+    const files = [
+      'command',
+      'one',
+      'two',
+      'three',
+      'plaza',
+      'squelch',
+      'gear',
+      'evening',
+      'wave',
+      'impact',
+      'orders',
+      'steps'
+    ]
+    if (opening) files.push('rally', 'bus', 'stage')
+    const ready = sound.prepare(opening ? ['memo', 'archive'] : ['memo'])
+    const start = wait
+      ? ready.pipe(
+          // Install the handle before a cached opening can re-enter the UI synchronously.
+          Effect.andThen(Effect.yieldNow),
+          Effect.map(() => {
+            if (request !== this.requestId) return
+            if (this.shell.snapshot().panel) return this.change({ status: 'ready' })
+            this.enter(true, request)
+          })
+        )
+      : ready
+    const load = Effect.all([start, sound.prepare(files)], { concurrency: 'unbounded', discard: true })
+    group.runSync(FiberHandle.run(group.active, load))
+    if (!wait) this.enter(opening, request)
+  }
+
+  private enter(opening: boolean, request: number) {
+    if (request !== this.requestId) return
+    this.film.sheet = undefined
+    this.battle.reset(this.shell.snapshot().settings.auto)
+    if (request !== this.requestId) return
+    this.show(opening ? 'opening' : 'tactical')
+    if (request === this.requestId && globalThis.document?.hidden) this.lostFocus()
+  }
+
+  repeat() {
+    this.show('brief')
+  }
+
+  next() {
+    const { screen } = this.shell.snapshot()
+    if (!isFilm(screen)) return
+    const step = chapter(screen)
+    this.show(step === 'plan' ? 'tactical' : step)
+  }
+
+  toggle() {
+    const { screen } = this.shell.snapshot()
+    if (isFilm(screen)) this.film.toggle()
+    if (screen === 'tactical') this.battle.toggle()
+    this.lastTime = performance.now()
+  }
+
+  open(panel: Panel) {
+    const state = this.shell.snapshot()
+    if (!state.panel) {
+      this.battle.cancelPointer()
+      this.resumeOnClose = isFilm(state.screen)
+        ? !this.film.paused
+        : state.screen === 'tactical' && this.battle.session.phase === 'run'
+      if (this.resumeOnClose) this.toggle()
+    }
+    this.change({ panel })
+  }
+
+  close() {
+    this.change({ panel: null })
+    if (this.resumeOnClose) this.toggle()
+    this.resumeOnClose = false
+  }
+
+  private lostFocus = () => {
+    const { screen } = this.shell.snapshot()
+    this.resumeOnClose = false
+    if (isFilm(screen) && !this.film.paused) this.film.toggle()
+    if (screen === 'tactical') {
+      this.battle.cancelPointer()
+      this.battle.halt()
+    }
+    this.sound.suspend(true)
+    this.lastTime = performance.now()
+  }
+
+  private keyboard = (e: KeyboardEvent) => {
+    const { screen, panel, status, settings } = this.shell.snapshot()
+    const { battle } = this
+    const film = isFilm(screen)
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || panel || e.isComposing) return
+    if (e.code === 'KeyM') {
+      this.configure('sound', !settings.sound)
+      return
+    }
+    if (e.code === 'Escape') {
+      e.preventDefault()
+      if (battle.drag || battle.focus.busMode) {
+        battle.cancelPointer()
+        return
+      }
+      if (screen === 'tactical' || film) this.open('menu')
+      return
+    }
+    if (e.code === 'Space' && (film || screen === 'tactical')) {
+      e.preventDefault()
+      this.toggle()
+      return
+    }
+    if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+      if (film) this.next()
+      else if (screen === 'front' && status === 'ready') void this.start(true)
+      else if (screen === 'tactical' && battle.session.phase !== 'run') this.toggle()
+      return
+    }
+    if (screen !== 'tactical') return
+    if (/^Digit[1-4]$/.test(e.code)) {
+      battle.pick(Number(e.code.slice(-1)) - 1)
+      return
+    }
+    const site = ['KeyA', 'KeyB', 'KeyC'].indexOf(e.code)
+    if (site >= 0) {
+      battle.deploy(site)
+      return
+    }
+    if (e.code === 'KeyF') {
+      battle.chooseBus()
+      return
+    }
+    if (e.code === 'Backspace') {
+      e.preventDefault()
+      battle.clearOrders()
+      return
+    }
+    if (e.code === 'KeyR') battle.send({ kind: 'rest', squad: battle.focus.selected })
+  }
+
+  private draw(now: number, city: TitleLights, scene: Scene) {
+    const dt = clamp(now - this.lastTime, 0, 200)
+    this.lastTime = now
+    const { screen, settings, panel } = this.shell.snapshot()
+    if (screen === 'front') return city.draw(now, settings.reduced)
+    if (isFilm(screen)) {
+      if (this.film.tick(dt)) this.next()
+      return
+    }
+    if (screen !== 'tactical') return
+    const b = this.battle
+    if (b.tick(dt, now)) return this.show('end')
+    if (!b.dirty && (panel || b.session.phase !== 'plan')) return
+    scene.battle(b.session, b.focus, now, settings.reduced)
+    b.dirty = false
+  }
+
+  attach(field: HTMLCanvasElement, cityCanvas: HTMLCanvasElement, panorama: HTMLImageElement) {
+    const lifetime = this.withOwner(() => new Lifetime())
+    const signal = lifetime.runSync(Effect.abortSignal)
+    const { sound, files } = this
+    const unlock = () => sound.unlock()
+    document.addEventListener('pointerdown', unlock, { capture: true, signal })
+    document.addEventListener('keydown', unlock, { capture: true, signal })
+    window.addEventListener('keydown', this.keyboard, { signal })
+    window.addEventListener('blur', this.lostFocus, { signal })
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) this.lostFocus()
+      },
+      { signal }
+    )
+    window.addEventListener(
+      'focus',
+      () => {
+        const { screen } = this.shell.snapshot()
+        if (screen === 'front' || screen === 'log' || (screen === 'tactical' && this.battle.session.phase === 'plan'))
+          sound.suspend(false)
+      },
+      { signal }
+    )
+    window.addEventListener('resize', () => this.film?.resize(), { signal })
+
+    let frame = 0
+    const sprites = new Sprites(
+      Object.fromEntries(Object.entries(files).filter(([key]) => /-(idle|move|act|brace)$/.test(key)))
+    )
+    const art: Pictures = {}
+    lifetime.onClose(() => {
+      this.cancelStart()
+      cancelAnimationFrame(frame)
+      this.battle.leave()
+      sound.dispose()
+    })
+    const images = ['cover', 'night', 'tv', 'history', 'memory'].map(id =>
+      Effect.promise(abort => readPicture(files[id], id === 'cover' ? panorama : undefined, abort)).pipe(
+        Effect.map(image => {
+          art[id] = image
+        })
+      )
+    )
+    const setup = Effect.gen({ self: this }, function* () {
+      yield* Effect.all([Effect.promise(abort => sprites.load(undefined, abort)), ...images], {
+        concurrency: 'unbounded',
+        discard: true
+      })
+      sprites.makeWardrobe()
+      this.sprites = sprites
+      const city = new TitleLights(cityCanvas)
+      const scene = new Scene(field, art, sprites)
+      this.film = new Film(scene, sound, art, field)
+      this.change({ status: 'ready' })
+      const animate = (now: number) => {
+        this.draw(now, city, scene)
+        if (!signal.aborted) frame = requestAnimationFrame(animate)
+      }
+      if (!signal.aborted) frame = requestAnimationFrame(animate)
+    })
+    lifetime.fork(
+      setup.pipe(
+        Effect.catchCause(cause =>
+          Effect.sync(() => {
+            if (Cause.hasInterruptsOnly(cause)) return
+            console.error(Cause.squash(cause))
+            this.change({ status: 'error' })
+          })
+        )
+      )
+    )
+    return () => lifetime.close()
+  }
+}

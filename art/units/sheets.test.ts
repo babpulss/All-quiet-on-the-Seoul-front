@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test'
 import {PNG} from 'pngjs'
 import {join} from 'node:path'
-import {units, directions, clips, frames} from './catalog'
+import {units, directions, frames, motions} from './catalog'
 
 const dir = join(import.meta.dir, '../../output/units/sprites')
 test('every transparent cell has margin, direction, motion, pivot, and a usable duration',async()=>{
@@ -10,10 +10,10 @@ test('every transparent cell has margin, direction, motion, pivot, and a usable 
   const {sheets, rows, columns}=await manifest.json()
   expect(rows).toEqual([...directions])
   expect(columns).toBe(12)
-  expect(sheets).toHaveLength(36)
-  expect(new Set(sheets.map((s:any)=>s.file)).size).toBe(36)
+  expect(sheets).toHaveLength(40)
+  expect(new Set(sheets.map((s:any)=>s.file)).size).toBe(40)
   const failures:string[]=[]
-  await Promise.all(units.flatMap(u=>clips.map(async clip=>{
+  await Promise.all(units.flatMap(u=>motions(u.id).map(async clip=>{
     const entry = sheets.find((s:any)=>s.id===u.id && s.clip===clip)
     const key=u.id+' '+clip
     expect(entry,key).toBeTruthy()
@@ -21,7 +21,7 @@ test('every transparent cell has margin, direction, motion, pivot, and a usable 
     const {w,h,ax,ay}=u
     expect([width,height]).toEqual([12*w,8*h])
     expect(entry.pivot).toEqual([ax,ay])
-    expect(entry.duration).toBe(u.ms[clip])
+    expect(entry.duration).toBe(clip==='brace'?1300:u.ms[clip])
     const orientations=new Set<number>()
     for(let d=0;d<8;d++){
       const hashes=new Set<number>()

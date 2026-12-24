@@ -96,10 +96,15 @@ export class Raster {
   }
 }
 
+export function pitch([x,y,z]:V,angle:number):V{
+  if(angle===0)return [x,y,z]
+  const cos=Math.cos(angle),sin=Math.sin(angle)
+  return [x,y*cos-z*sin,z*cos+y*sin]
+}
 export class Model {
-  constructor(public screen:Raster,private yaw:number,private origin:V=[0,0,0]){}
-  world(local:V):V{return add(this.origin,rotate(local,this.yaw))}
-  local(p:V,angle=0){return new Model(this.screen,this.yaw+angle,this.world(p))}
+  constructor(public screen:Raster,private yaw:number,private origin:V=[0,0,0],private tilt=0){}
+  world(local:V):V{return add(this.origin,rotate(pitch(local,this.tilt),this.yaw))}
+  local(p:V,angle=0,tilt=0){return new Model(this.screen,this.yaw+angle,this.world(p),this.tilt+tilt)}
   face(points:V[],c:number){
     const world=points.map(q=>this.world(q))
     const n=norm(cross(sub(world[1],world[0]),sub(world[2],world[0])))

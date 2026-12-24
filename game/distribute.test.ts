@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test'
 import {join} from 'node:path'
-import {readFile,stat} from 'node:fs/promises'
+import {readFile,readdir,stat} from 'node:fs/promises'
 import {verifyWebBuild} from './distribute'
 
 const output=join(import.meta.dir,'../output/game')
@@ -30,7 +30,7 @@ test('Cloudflare ZIP contains one root page and the exact offline game media',as
   const root=join(output,'cloudflare')
   expect(index).toBe(await readFile(join(root,'index.html'),'utf8'))
   const listing=await Promise.all(paths.map(async path=>({path,size:(await stat(join(root,path))).size})))
-  expect(verifyWebBuild(index,listing)).toBe(52)
+  expect(verifyWebBuild(index,listing)).toBe(58)
   const manifest=(html:string)=>JSON.parse(html.split('id="assets">')[1].split('</script>')[0]) as Record<string,string>
   const offline=await readFile(join(import.meta.dir,'../Seoul-Front-Pilot.html'),'utf8')
   const inline=manifest(offline),web=manifest(index)
@@ -41,9 +41,13 @@ test('Cloudflare ZIP contains one root page and the exact offline game media',as
     expect(path).toContain(Bun.hash(bytes).toString(16).padStart(16,'0'))
   }))
 })
-test.skipIf(process.platform!=='darwin')('Mac bundle embeds the same browser build and its signature verifies',async()=>{
-  const app=join(output,'Seoul-Front.app')
-  const [embedded,game]=await Promise.all([readFile(join(app,'Contents/Resources/index.html')),readFile(join(import.meta.dir,'../Seoul-Front-Pilot.html'))])
-  expect(embedded.equals(game)).toBe(true)
-  expect(Bun.spawnSync(['codesign','--verify','--deep','--strict',app]).exitCode).toBe(0)
+test('only the browser build ships and both versions share the same page and game code',async()=>{
+  const [names,online,offline]=await Promise.all([
+    readdir(output),
+    readFile(join(output,'cloudflare/index.html'),'utf8'),
+    readFile(join(import.meta.dir,'../Seoul-Front-Pilot.html'),'utf8')
+  ])
+  expect(names.filter(name=>name.startsWith('Seoul-Front'))).toEqual(['Seoul-Front-Cloudflare.zip'])
+  const page=(html:string)=>html.replace(/(<script type="application\/json" id="assets">)[^<]+/, '$1')
+  expect(page(online)===page(offline)).toBe(true)
 })

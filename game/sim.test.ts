@@ -2,7 +2,7 @@ import {test,expect} from 'bun:test'
 import {at,col,row,rank,validLine,newGame,position,busCells,walkable} from './world'
 import {order,step,ownership} from './sim'
 import {press} from './routing'
-import {clock,summary,headline} from './outcome'
+import {clock,summary,headline,firstReport} from './outcome'
 
 function run(g:ReturnType<typeof newGame>, ticks:number){
   for(let i=0;i<ticks&&!g.end;i++)step(g)
@@ -14,7 +14,7 @@ test('two groups of twelve already exist on opposite sides of the crossing',()=>
   expect(g.zones.map(z=>z.held)).toEqual([true,false,true])
   expect(g.squads.map(s=>s.org)).toEqual([100,60,100,100])
   expect(g.people.filter(p=>p.state==='choir'&&row(p.cell)<25)).toHaveLength(12)
-  expect(g.people.filter(p=>p.role==='lead'&&row(p.cell)>=28&&row(p.cell)<36)).toHaveLength(12)
+  expect(g.people.filter(p=>p.role==='lead'&&p.entered===0&&row(p.cell)>=28&&row(p.cell)<36)).toHaveLength(12)
   expect(new Set(g.people.map(p=>p.cell)).size).toBe(576)
   expect(g.people.filter(p=>!walkable(p.cell)||busCells(g.bus).includes(p.cell))).toHaveLength(0)
   expect(clock(0)).toBe('20:53:50')
@@ -33,19 +33,19 @@ test('orientation, width and depth change 54 positions without stacking',()=>{
   expect(order(g,{kind:'place',squad:0,line:{x:36,y:33,width:18,angle:0}})).toBeTruthy()
   expect(g.squads[0].line).toEqual(old)
 })
-test('a marginal majority never flips a zone and any interruption resets the three seconds',()=>{
+test('an interrupted front cannot flip a site before half the crossing is taken for three seconds',()=>{
   const z=newGame().zones[0]
-  for(let n=0;n<32;n++)ownership(z,10,12)
+  for(let n=0;n<32;n++)ownership(z,6,8)
   expect(z.held).toBe(true)
-  for(let n=0;n<29;n++)ownership(z,10,13)
+  for(let n=0;n<29;n++)ownership(z,7,11)
   expect(z.held).toBe(true)
-  ownership(z,10,12)
+  ownership(z,7,8)
   expect(z.progress).toBe(0)
-  for(let n=0;n<30;n++)ownership(z,10,13)
+  for(let n=0;n<30;n++)ownership(z,8,10)
   expect(z.held).toBe(false)
-  for(let n=0;n<32;n++)ownership(z,5,1)
+  for(let n=0;n<32;n++)ownership(z,8,1)
   expect(z.held).toBe(false)
-  for(let n=0;n<30;n++)ownership(z,6,3)
+  for(let n=0;n<30;n++)ownership(z,9,3)
   expect(z.held).toBe(true)
   ownership(z,0,0)
   expect(z.held).toBe(false)
@@ -60,19 +60,13 @@ test('moving to the rear can lose all three. 9.9s is recoverable, 10s ends play'
   expect(summary(g).away).toBeNull()
   expect(summary(g).shot.tick).toBe(t)
 })
-test('reformation, cancellation, stamina cost and recovery timers',()=>{
-  const g=newGame()
-  expect(order(g,{kind:'rally',squad:1})).toBe('')
-  run(g,29);expect(g.squads[1].org).toBe(60)
-  step(g);expect(g.squads[1].org).toBe(85)
-  expect(order(g,{kind:'rally',squad:1})).toBeTruthy()
-  const other=newGame()
-  order(other,{kind:'rally',squad:1});run(other,8)
-  order(other,{kind:'place',squad:1,line:{x:60,y:39,width:18,angle:0}})
-  run(other,22);expect(other.squads[1].org).toBeLessThan(61)
-  expect(order(other,{kind:'advance',squad:0})).toBe('')
-  expect(other.squads[0].org).toBe(80)
-  expect(order(other,{kind:'advance',squad:0})).toBeTruthy()
+test('a tired unit returns to the rear and recovers instead of receiving free stamina',()=>{
+  const g=newGame(),s=g.squads[1]
+  order(g,{kind:'rest',squad:s.id})
+  run(g,220)
+  expect(s.rest).toBe(true)
+  expect(s.org).toBeGreaterThan(60)
+  expect(s.members.filter(p=>row(p.cell)<=20).length).toBeGreaterThan(42)
 })
 test('bus cancellation and transit leave no magical barrier at the target',()=>{
   const g=newGame()
@@ -89,10 +83,10 @@ test('bus cancellation and transit leave no magical barrier at the target',()=>{
 })
 test('squad arrival changes the count, not the assignment of a target',()=>{
   const g=newGame()
-  order(g,{kind:'place',squad:3,line:{x:60,y:34,width:18,angle:0}})
+  order(g,{kind:'support',squad:3,area:1})
   step(g);expect(g.zones[1].held).toBe(false)
-  run(g,180)
-  expect(g.zones[1].police).toBeGreaterThanOrEqual(6)
+  run(g,260)
+  expect(g.zones[1].police).toBeGreaterThanOrEqual(9)
   expect(g.zones[1].held).toBe(true)
   for(const p of g.people)expect(g.occ[p.cell]).toBe(p.id)
 })
@@ -125,7 +119,7 @@ test('no-input play cannot keep two full-strength wings for the whole shift',()=
 test('crowd groups gather at varied intervals and replay from the same places',()=>{
   const g=newGame(),again=newGame()
   const first=g.people.filter(p=>p.team<0&&p.state==='north'&&p.entered<0)
-  expect(first).toHaveLength(96)
+  expect(first).toHaveLength(168)
   expect(new Set(first.map(p=>row(p.cell))).size).toBeGreaterThan(8)
   const waiting=g.people.filter(p=>p.state==='wait')
   expect(new Set(waiting.map(p=>col(p.cell))).size).toBeGreaterThan(52)
@@ -143,8 +137,9 @@ test('the support bus can turn west without the stationary choir blocking its tr
 })
 test('canceling a blocked bus restores the single available bus before another call',()=>{
   const g=newGame()
-  order(g,{kind:'rest',squad:2})
-  run(g,400)
+  // A real guard on the bus approach blocks its first turn.
+  order(g,{kind:'place',squad:2,line:{x:92,y:15,width:18,angle:0}})
+  run(g,180)
   expect(order(g,{kind:'bus',slot:1})).toBe('')
   run(g,25)
   expect(g.bus.waiting).toBe(true)
@@ -193,4 +188,14 @@ test('a forward step waits for an oncoming walker to finish their stride',()=>{
   expect(walker.cell).toBe(at(14,36))
   g.tick=5
   expect(press(g,guard,4)).toBe(true)
+})
+
+test('the final log retains the first incident and its clock after later changes',()=>{
+  const g=newGame()
+  expect(firstReport(g)).toBe('')
+  expect(order(g,{kind:'support',squad:3,area:1})).toBe('')
+  run(g,3700)
+  const first=g.events.find(e=>e.code==='secure'||e.code==='loss')!
+  expect(first.code).toBe('secure')
+  expect(firstReport(g)).toBe(clock(first.tick)+' · 중앙 횡단보도 수복')
 })

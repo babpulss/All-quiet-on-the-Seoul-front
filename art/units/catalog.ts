@@ -1,7 +1,14 @@
 export const directions = ['N','NE','E','SE','S','SW','W','NW'] as const
 export const clips = ['idle','move','act'] as const
 export type Clip = typeof clips[number]
+// The game drives these poses by contact phase. The guide can scrub the same cells.
+export type Motion=Clip|'brace'
+const formations=['shield','mobile','lead','candle']
+export function motions(id:string):readonly Motion[]{
+  return formations.includes(id)?[...clips,'brace']:clips
+}
 export const frames = 12
+export const braceMs=1300
 export type Unit = {
   id:string, name:string, police:boolean, vehicle:boolean, tag:string, description:string,
   ms:Record<Clip,number>, labels:Record<Clip,string>, w:number,h:number, ax:number,ay:number

@@ -1,4 +1,4 @@
-import {Model, add, sub, mul, dot, norm, mix, sides, glow, type V} from './draw'
+import {Model, add, sub, mul, dot, norm, mix, sides, pitch, glow, type V} from './draw'
 import {gait, type Pose} from './motion'
 
 const navy=0x263550, boot=0x171929, armor=0x334461, trim=0x7298be, steel=0x88a5bc, white=0xeee5d1
@@ -16,10 +16,10 @@ function legs(m:Model,p:Pose,hip:number,uniform:boolean) {
   for(const sign of sides){
     const g=gait(p.t+(sign<0?.5:0))
     const sideStep=sign===1?Math.sin(p.turn)*7:0
-    const stride=p.move?g.travel:sign*6
+    const stride=p.move?g.travel:sign*(6+p.stance*22)
     const lower=p.bend*(sign>0?33:-29)
-    const ankle:V=[sign*(p.move?10:14),8+(p.move?g.height:0)+sideStep,stride+lower]
-    const h:V=[sign*10,hip,0]
+    const ankle:V=[sign*(p.move?10:14+4*p.stance),8+(p.move?g.height:0)+sideStep,stride+lower]
+    const h:V=[sign*10,hip,p.reach*.65]
     const knee=joint(h,ankle,[.07*sign,0,1],45,44)
     const trousers=uniform?0x26324b:jean
     m.tube(h,knee,11,8.4,trousers)
@@ -121,10 +121,10 @@ export function actor(model:Model,id:string,p:Pose){
   const m=model.local([0,0,0],p.turn)
   const uniform=['shield','mobile','chief'].includes(id)
   const isShield=id==='shield'||id==='mobile'
-  const hip=94+p.bob-42*p.bend
+  const hip=94+p.bob-42*p.bend-p.drop
   legs(m,p,hip,uniform)
   const tilt=p.move?5:0
-  const base=m.local([p.move?p.beat*2.5:0,hip,tilt+6*p.bend],p.move?-.13*p.sway:id==='lead'?-p.action*.86:0)
+  const base=m.local([p.move?p.beat*2.5:0,hip,tilt+6*p.bend+p.reach*.65],p.move?-.13*p.sway:id==='lead'?-p.action*.86:0,p.lean)
   const color=fabrics[id]
   base.loft([0,0,0],[[-9,18,12],[3,19,15],[19,16,12,3],[44,22,14,4],[53,20,11,5],[56,10,9,6]],color,10)
   base.tube([0,51,5],[0,62,6],8,8,skin)
@@ -157,14 +157,20 @@ export function actor(model:Model,id:string,p:Pose){
   const small=id==='mobile'
   const angle=(1-p.shield)*(small?1.42:.48)
   const wall:V=[(1-p.shield)*(small?30:17),small?2: -21+(1-p.shield)*8,small?13+p.shield*28:45]
-  const handles=base.local(wall,angle)
+  // Keep the plate in front of the lead boot as the pelvis drops.
+  const slope=-p.lean*.79-.12*p.stance
+  if(isShield){
+    wall[1]+=p.stance*(small?17:27)+p.lean*36
+    wall[2]+=p.reach*.67
+  }
+  const handles=base.local(wall,angle,slope)
   for(const sign of sides){
     const shoulder:V=[21*sign,46,5]
     const walk=sign*p.sway*(p.move?24:3)
     let hand:V=[sign*26,-13+Math.abs(walk)*.36,8+walk]
     const s=p.signal
     if(isShield&&(!small||sign===1||p.shield>.25)){
-      const grip:V=[sign*10,2,-8]
+      const grip=pitch([sign*10,2,-8],slope)
       const target=add(wall,[grip[0]*Math.cos(angle)+grip[2]*Math.sin(angle),grip[1],grip[2]*Math.cos(angle)-grip[0]*Math.sin(angle)])
       if(small&&sign===-1)hand=mix(hand,target,p.shield)
       else hand=target
@@ -192,6 +198,10 @@ export function actor(model:Model,id:string,p:Pose){
     }else if(id==='march'&&sign===-1){
       hand=[-25,22+10*s,30]
       flag(base.local(hand,p.beat*.13+p.signal*.67),p)
+    }
+    if(!uniform&&p.stance){
+      const guard:V=[sign*18,42+sign*5,43+p.reach]
+      if(id!=='candle'||sign<0)hand=mix(hand,guard,p.stance)
     }
     const elbow=joint(shoulder,hand,[sign*.36,-.46,-1],32,31)
     base.tube(shoulder,elbow,9,7,color)
