@@ -1,0 +1,79 @@
+import type { PointerEvent } from 'react'
+import type { Battle } from './battle'
+import { gaps, position, type Point } from './world'
+import { screenPoint, worldPoint, X, Y, aim, markers, siteAt } from './projection'
+
+function hit({ session, focus }: Battle, pt: Point) {
+  const g = session.game,
+    t = g.tick + session.elapsed / 100
+  const badge = markers(g, t, focus.band).findIndex(
+    mark => Math.abs(pt.x - mark.x) < 29 && Math.abs(pt.y - mark.y) < 26
+  )
+  if (badge >= 0) return badge
+  let selected = -1,
+    best = 1
+  for (const s of g.squads)
+    for (const person of s.members) {
+      const q = position(person, t)
+      const d = ((pt.x - X(q.x)) / 14) ** 2 + ((pt.y - Y(q.y) + 15) / 23) ** 2
+      if (d > best) continue
+      best = d
+      selected = s.id
+    }
+  return selected
+}
+function slot(point: Point) {
+  return gaps.findIndex(x => Math.abs(point.x - x) <= 5 && point.y > 20 && point.y <= 40)
+}
+export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
+  const field = e.currentTarget,
+    { session, focus } = battle
+  const pos = screenPoint(field.getBoundingClientRect(), e.clientX, e.clientY)
+  const p = worldPoint(pos)
+  if (e.type === 'pointerdown') {
+    if (battle.drag || !e.isPrimary || e.button === 1 || e.button > 2) return
+    e.preventDefault()
+    if (focus.busMode) {
+      const gap = slot(p)
+      if (gap < 0) battle.toastFor('점선 안이나 정차 위치를 눌러')
+      else battle.send({ kind: 'bus', slot: gap })
+      return
+    }
+    const site = siteAt(pos)
+    if (site >= 0) {
+      battle.deploy(site)
+      return
+    }
+    if (e.button === 0) {
+      const team = hit(battle, pos)
+      if (team >= 0) {
+        battle.pick(team)
+        return
+      }
+      if (e.pointerType === 'mouse') return
+    }
+    field.setPointerCapture(e.pointerId)
+    battle.drag = { start: p, id: e.pointerId, field }
+  }
+  if (!battle.drag) {
+    if (focus.busMode) {
+      const gap = slot(p)
+      if (gap !== focus.hoverGap) {
+        focus.hoverGap = gap
+        battle.dirty = true
+      }
+    } else if (e.type === 'pointermove' && e.pointerType === 'mouse') {
+      const cursor = siteAt(pos) >= 0 || hit(battle, pos) >= 0 ? 'pointer' : 'crosshair'
+      if (field.style.cursor !== cursor) field.style.cursor = cursor
+    }
+    return
+  }
+  if (e.pointerId !== battle.drag.id) return
+  focus.preview = aim(battle.drag.start, p, session.game.squads[focus.selected].line.angle)
+  battle.dirty = true
+  if (e.type === 'pointerup') {
+    const line = focus.preview
+    battle.cancelPointer()
+    battle.send({ kind: 'place', squad: focus.selected, line })
+  }
+}
