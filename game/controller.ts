@@ -1,13 +1,15 @@
+import {overlapping} from './selection'
+import {trainingGame,type Lesson,type ExitSite} from './training'
 import {newGame,signal,tickMs,type Game} from './world'
 import {step,order,reason,type Move,type Command} from './sim'
 
 export type Pending={move?:Move}
 export type Session={
   game:Game,phase:'plan'|'run'|'pause'|'finished',pending:Pending[],queue:Set<number>,
-  busPlan:number,speed:1|2,elapsed:number,auto:boolean,notice:string
+  escortPlan:ExitSite|null,busPlan:number,speed:1|2,elapsed:number,auto:boolean,notice:string
 }
-export function createSession(auto=true):Session{
-  return {game:newGame(),phase:'plan',pending:[{},{},{},{}],queue:new Set(),busPlan:-1,speed:1,elapsed:0,auto,notice:''}
+export function createSession(auto=true,lesson?:Lesson):Session{
+  return {game:lesson===undefined?newGame():trainingGame(lesson),escortPlan:null,phase:'plan',pending:[{},{},{},{}],queue:new Set(),busPlan:-1,speed:1,elapsed:0,auto,notice:''}
 }
 export function clearPlan(c:Session,squad:number){
   c.queue.delete(squad)
@@ -19,11 +21,25 @@ export function issue(c:Session,cmd:Command):string{
   const error=reason(c.game,cmd)
   if(error)return error
   if(c.phase==='run'||cmd.kind==='cancelBus')return order(c.game,cmd)
+  if(cmd.kind==='escort'){c.escortPlan=cmd.area;return ''}
   if(cmd.kind==='bus'){c.busPlan=cmd.slot;return ''}
   // The first order claims the front rank. A replacement goes to the back.
   c.queue.delete(cmd.squad)
   c.queue.add(cmd.squad)
   c.pending[cmd.squad].move=cmd
+  return ''
+}
+export function issueGroup(c:Session,moves:Move[]){
+  if(c.phase==='finished')return '작전 종료'
+  if(overlapping(moves))return '대열이 겹칩니다'
+  // A preceding support order changes the next free rank. Dry-run the same
+  // changes without moving anyone or publishing a partially accepted group.
+  const draft={...c.game,training:undefined,squads:c.game.squads.map(s=>({...s,members:[]}))}
+  for(const m of moves){
+    const error=order(draft,m)
+    if(error)return error
+  }
+  for(const m of moves)issue(c,m)
   return ''
 }
 export function play(c:Session){
@@ -37,6 +53,7 @@ export function play(c:Session){
   }
   c.queue.clear()
   if(c.busPlan>=0){order(c.game,{kind:'bus',slot:c.busPlan});c.busPlan=-1}
+  if(c.escortPlan!==null){order(c.game,{kind:'escort',area:c.escortPlan});c.escortPlan=null}
   c.phase='run';c.notice=''
 }
 export function pause(c:Session){
@@ -51,6 +68,7 @@ export function update(c:Session,dt:number){
     const start=g.events.length
     step(g)
     if(g.end){c.phase='finished';c.elapsed=0;break}
+    if(g.training)continue
     for(let i=start;i<g.events.length;i++){
       const e=g.events[i]
       const first=e.code==='loss'&&!g.firstLoss

@@ -1,4 +1,5 @@
 import type { PointerEvent } from 'react'
+import { boxTeams } from './selection'
 import type { Battle } from './battle'
 import { gaps, position, type Point } from './world'
 import { screenPoint, worldPoint, X, Y, aim, markers, siteAt } from './projection'
@@ -7,7 +8,7 @@ function hit({ session, focus }: Battle, pt: Point) {
   const g = session.game,
     t = g.tick + session.elapsed / 100
   const badge = markers(g, t, focus.band).findIndex(
-    mark => Math.abs(pt.x - mark.x) < 29 && Math.abs(pt.y - mark.y) < 26
+    (mark) => Math.abs(pt.x - mark.x) < 29 && Math.abs(pt.y - mark.y) < 26
   )
   if (badge >= 0) return badge
   let selected = -1,
@@ -23,7 +24,7 @@ function hit({ session, focus }: Battle, pt: Point) {
   return selected
 }
 function slot(point: Point) {
-  return gaps.findIndex(x => Math.abs(point.x - x) <= 5 && point.y > 20 && point.y <= 40)
+  return gaps.findIndex((x) => Math.abs(point.x - x) <= 5 && point.y > 20 && point.y <= 40)
 }
 export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
   const field = e.currentTarget,
@@ -40,20 +41,17 @@ export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
       return
     }
     const site = siteAt(pos)
-    if (site >= 0) {
+    if (site >= 0 && (e.button !== 0 || e.pointerType !== 'mouse')) {
       battle.deploy(site)
       return
     }
-    if (e.button === 0) {
+    const box = e.button === 0 && e.pointerType === 'mouse'
+    if (!box && e.button === 0) {
       const team = hit(battle, pos)
-      if (team >= 0) {
-        battle.pick(team)
-        return
-      }
-      if (e.pointerType === 'mouse') return
+      if (team >= 0) return battle.pick(team)
     }
     field.setPointerCapture(e.pointerId)
-    battle.drag = { start: p, id: e.pointerId, field }
+    battle.drag = { start: p, id: e.pointerId, field, box, shift: e.shiftKey }
   }
   if (!battle.drag) {
     if (focus.busMode) {
@@ -69,11 +67,30 @@ export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
     return
   }
   if (e.pointerId !== battle.drag.id) return
+  if (battle.drag.box) {
+    const { start, shift } = battle.drag
+    const moved = Math.hypot((start.x - p.x) * 16, (start.y - p.y) * 9) > 7
+    focus.box = moved ? { start, end: p } : undefined
+    battle.dirty = true
+    if (e.type !== 'pointerup') return
+    const site = siteAt(pos)
+    if (!moved && site >= 0 && siteAt({ x: X(start.x), y: Y(start.y) }) === site) {
+      battle.cancelPointer()
+      battle.deploy(site)
+      return
+    }
+    const ids = moved ? boxTeams(session.game, start, p) : [hit(battle, pos)]
+    battle.select(
+      ids.filter((i) => i >= 0),
+      shift
+    )
+    return
+  }
   focus.preview = aim(battle.drag.start, p, session.game.squads[focus.selected].line.angle)
   battle.dirty = true
   if (e.type === 'pointerup') {
     const line = focus.preview
     battle.cancelPointer()
-    battle.send({ kind: 'place', squad: focus.selected, line })
+    battle.place(line)
   }
 }

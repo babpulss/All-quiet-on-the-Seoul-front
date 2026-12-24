@@ -128,7 +128,7 @@ export class Scene{
     crowd.sort((a,b)=>a.y-b.y||a.x-b.x)
     this.sprites.draw(c,'broadcast',time>2090&&time<turnTick?'act':'idle',6,ambient*100,X(broadcast.x),Y(broadcast.y),.87)
     if(focus&&live)for(const {x,y,person:p} of crowd){
-      if(p.team!==focus.selected)continue
+      if(focus.group?!focus.group.includes(p.team):p.team!==focus.selected)continue
       c.beginPath();c.ellipse(x,y,10,4,0,0,Math.PI*2)
       c.fillStyle='#ffd875a6';c.fill()
       fill(c,x-3,y+3,6,2,'#ffdf81')
@@ -140,7 +140,7 @@ export class Scene{
       if(!last&&y>Y(shot.bus.y+4)){
         this.vehicle(c,shot.bus,time);last=true
       }
-      const inMotion=p.due>time,guard=p.team>=0,s=guard?live?.squads[p.team]:null
+      const inMotion=p.due>time,guard=p.team>=0||p.state==='rescue'||p.state==='relief',s=p.team>=0?live?.squads[p.team]:null
       const role=p.role
       const scale=guard?.79:.696+(p.offset%9)*.008
       const advance=p.lastAdvance>=0?time-p.lastAdvance:Infinity

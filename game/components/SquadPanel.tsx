@@ -27,7 +27,7 @@ const SquadCard = memo(function SquadCard({
       id={'team' + id}
       aria-pressed={selected}
       title={title}
-      onClick={() => client.battle.pick(id)}
+      onClick={e => client.battle.pick(id, e.shiftKey)}
       className={[org < 40 && 'low', push && 'push'].filter(Boolean).join(' ')}
     >
       <canvas ref={portrait} aria-hidden="true" width="80" height="86" />
@@ -46,16 +46,18 @@ const SquadCard = memo(function SquadCard({
 export const SquadPanel = memo(function SquadPanel({
   client,
   teams,
-  selection
+  selection,
+  group
 }: {
   client: Campaign
   teams: Team[]
   selection: number
+  group?: number[]
 }) {
   return (
     <nav id="teams" aria-label="소대">
       {teams.map(team => (
-        <SquadCard key={team.id} client={client} team={team} selected={selection === team.id} />
+        <SquadCard key={team.id} client={client} team={team} selected={group ? group.includes(team.id) : selection === team.id} />
       ))}
     </nav>
   )

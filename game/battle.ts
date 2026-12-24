@@ -1,7 +1,10 @@
+import { requestSupport, startRecord, publishRecord } from './support'
+import type { Lesson, ExitSite } from './training'
 import { Sound, soundscape } from './sound'
-import { areas, type Point } from './world'
-import { createSession, clearPlan, issue, update, pause, play } from './controller'
-import type { Command } from './sim'
+import { areas, type Point, type Line } from './world'
+import { createSession, clearPlan, issue, issueGroup, update, pause, play } from './controller'
+import type { Command, Move } from './sim'
+import { groupLine, selected } from './selection'
 import type { Focus } from './scene'
 import { hudSnapshot } from './hud'
 import { ViewStore } from './view'
@@ -19,16 +22,17 @@ export class Battle {
   private ordered = false
   private toast = ''
   private toastUntil = 0
-  drag: { start: Point; id: number; field: HTMLCanvasElement } | null = null
+  drag: { start: Point; id: number; field: HTMLCanvasElement; box: boolean; shift: boolean } | null = null
   dirty = true
 
   constructor(private sound: Sound) {}
 
-  reset(auto: boolean) {
-    this.session = createSession(auto)
+  reset(auto: boolean, lesson?: Lesson) {
+    this.session = createSession(auto, lesson)
     this.active = true
     this.ordered = false
-    this.focus.selected = 3
+    this.focus.selected = lesson === 2 ? 1 : 3
+    this.focus.group = undefined
     this.field.close()
     this.field = this.withOwner(() => new FieldEvents())
     this.toast = ''
@@ -45,9 +49,14 @@ export class Battle {
   private resetPointer() {
     const { focus, drag } = this
     if (focus.busMode) this.toast = ''
+    if (this.session.game.training?.confirm != null) {
+      this.session.game.training.confirm = null
+      this.toast = ''
+    }
     this.drag = null
     if (drag?.field.hasPointerCapture(drag.id)) drag.field.releasePointerCapture(drag.id)
     focus.preview = null
+    focus.box = undefined
     focus.busMode = false
     focus.hoverGap = focus.hoverArea = -1
   }
@@ -100,7 +109,7 @@ export class Battle {
       sound.preload(['steps', 'stage', 'rally', 'bus', 'orders', 'impact', 'wave'])
       sound.effect('rally', 0.18, 1.15, 11.5, true)
       sound.effect('steps', soundscape.steps, 0, 6.9, true)
-      this.ordered = session.pending.some(q => !!q.move)
+      this.ordered = session.pending.some((q) => !!q.move)
     }
     this.toast = ''
     sound.suspend(false)
@@ -134,9 +143,82 @@ export class Battle {
     this.refresh()
   }
 
+  reinforce() {
+    this.trainingAction('call')
+  }
+  record() {
+    this.trainingAction('record')
+  }
+  publish() {
+    this.trainingAction('publish')
+  }
+
+  private trainingAction(action: 'call' | 'record' | 'publish') {
+    this.submit(() => {
+      const { game: g, phase } = this.session
+      if (!g.training || phase === 'finished') return
+      if (phase === 'pause') return this.toastFor('작전을 재개하라')
+      if (action !== 'publish' && this.focus.group) return this.toastFor('한 소대를 선택하라')
+      if (action !== 'call') g.training.confirm = null
+      const error =
+        action === 'call'
+          ? requestSupport(g, this.focus.selected)
+          : action === 'record'
+            ? startRecord(g, this.focus.selected)
+            : publishRecord(g)
+      if (error) return this.toastFor(error)
+      this.resetPointer()
+      if (g.end) this.session.phase = 'finished'
+      else if (phase === 'plan') this.resume()
+      this.toastFor(
+        action === 'call'
+          ? '증원 요청  ·  주목도 +16'
+          : action === 'record'
+            ? '중앙 채증 개시'
+            : '기록 공개  ·  주목도 −25'
+      )
+    })
+  }
+
+  escort(area: ExitSite) {
+    this.send({ kind: 'escort', area })
+  }
+
   deploy(area: number) {
     if (this.focus.busMode) return this.toastFor('점선 안이나 정차 위치를 눌러')
-    this.send({ kind: 'support', squad: this.focus.selected, area })
+    this.groupOrder(selected(this.focus).map((squad) => ({ kind: 'support', squad, area })))
+  }
+
+  place(line: Line) {
+    this.groupOrder(selected(this.focus).map((squad, i) => ({ kind: 'place', squad, line: groupLine(line, i) })))
+  }
+
+  rest() {
+    this.groupOrder(selected(this.focus).map((squad) => ({ kind: 'rest', squad })))
+  }
+
+  private groupOrder(moves: Move[]) {
+    if (moves.length === 1) return this.send(moves[0])
+    this.submit(() => {
+      const error = issueGroup(this.session, moves)
+      if (error) return this.toastFor(error)
+      this.resetPointer()
+      if (this.session.phase === 'plan') this.resume()
+      this.ordered = true
+      const first = moves[0]
+      const action =
+        first.kind === 'support'
+          ? areas[first.area].name + ' 지원'
+          : first.kind === 'place'
+            ? '대열 변경'
+            : '후방 복귀'
+      this.toastFor(
+        moves.map((m) => m.squad + 1).join('·') +
+          '소대  ·  ' +
+          action +
+          (this.session.phase === 'pause' ? ' 예약' : '')
+      )
+    })
   }
 
   send(command: Command) {
@@ -144,6 +226,7 @@ export class Battle {
   }
 
   private apply(command: Command) {
+    if (this.session.game.training) this.session.game.training.confirm = null
     const error = issue(this.session, command)
     if (error) {
       this.toastFor(error)
@@ -151,6 +234,12 @@ export class Battle {
     }
     this.resetPointer()
     if (this.session.phase === 'plan') this.resume()
+    if (command.kind === 'escort') {
+      this.toastFor(
+        (command.area === 0 ? '서측' : '동측') + (this.session.phase === 'pause' ? ' 호송 예약' : ' 호송 개시')
+      )
+      return
+    }
     if (command.kind === 'place' || command.kind === 'rest' || command.kind === 'support') {
       const s = this.session.game.squads[command.squad]
       this.ordered = true
@@ -193,23 +282,37 @@ export class Battle {
       this.cancelPointer()
       return
     }
+    this.resetPointer()
     this.toast = ''
     this.focus.busMode = true
     this.focus.preview = null
     this.refresh()
   }
-  pick(i: number) {
+  pick(i: number, toggle = false) {
+    this.select([i], toggle)
+  }
+  select(ids: number[], toggle = false) {
     this.resetPointer()
-    this.focus.selected = i
+    const next = new Set(toggle ? selected(this.focus) : [])
+    for (const id of ids) {
+      if (!this.session.game.squads[id]) continue
+      if (toggle && next.has(id)) next.delete(id)
+      else next.add(id)
+    }
+    if (next.size) {
+      this.focus.selected = [...next].at(-1)!
+      this.focus.group = next.size > 1 ? [...next] : undefined
+    }
     this.toast = ''
     this.refresh()
   }
   clearOrders() {
-    const squad = this.focus.selected
+    const squads = selected(this.focus)
     this.submit(() => {
-      clearPlan(this.session, squad)
+      this.session.escortPlan = null
+      for (const squad of squads) clearPlan(this.session, squad)
       this.resetPointer()
-      this.toastFor(squad + 1 + '소대 예약 취소', 1300)
+      this.toastFor(squads.map((i) => i + 1).join('·') + '소대 예약 취소', 1300)
     })
   }
   leave() {
@@ -230,13 +333,20 @@ export class Battle {
       note = '4소대 선택 후 B를 눌러 중앙 지원'
     if (this.session.notice === 'turn') note = '노란 옷 일행 귀가  ·  양옆 출구로 가는 길 확인'
     if (this.session.notice === 'loss') {
-      const e = g.events.find(e => e.code === 'loss')!
+      const e = g.events.find((e) => e.code === 'loss')!
       note = e.message + '  ·  소대와 지원 거점 선택 후 재개'
     }
+    if (g.training) note = ''
     if (now >= this.toastUntil) this.toast = ''
     if (this.toast) note = this.toast
     else if (this.focus.busMode) note = ''
-    const radio = this.focus.busMode ? '' : this.field.caption(this.sound.clock())
+    const radio = this.focus.busMode
+      ? ''
+      : g.training && this.session.phase === 'plan'
+        ? g.training.lesson === 1
+          ? '본부, 후미에 세 명 남았습니다.'
+          : '본부, 중앙에 네 명 고립됐습니다.'
+        : this.field.caption(this.sound.clock())
     const last = this.messages.snapshot()
     if (last.notice !== note || last.radio !== radio) this.messages.publish({ notice: note, radio })
   }

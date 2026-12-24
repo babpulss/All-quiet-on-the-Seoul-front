@@ -5,6 +5,8 @@ import type { Focus } from './scene'
 import { activeWave, incoming, driving, braced } from './clash'
 import { voice, speaker, report } from './story'
 import { voiceForRadio } from './sound'
+import { trainingView,type TrainingView } from './training-view'
+import { selected } from './selection'
 import { sameValues } from './view'
 
 const name = (i: number) => (i === 3 ? '기동' : '방패')
@@ -115,13 +117,13 @@ function retain<T extends object>(items: T[], previous?: T[]) {
 export type Team = ReturnType<typeof squadCard>
 export type Site = ReturnType<typeof site>
 
-export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; sites: Site[] }) {
+export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; sites: Site[]; drill?: TrainingView }) {
   const { game: g, phase } = c,
     plan = phase === 'plan',
     running = phase === 'run',
     t = g.tick
   const q = queue(c, f.selected)
-  const team = f.selected + 1 + '소대'
+  const team = selected(f).map(i=>i+1).join('·') + '소대'
   const s = g.squads[f.selected]
   const ready = s.rest && s.org >= 80
   const urgent = s.org < 40 && !s.rest
@@ -139,7 +141,9 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
   return {
     phase,
     speed: c.speed,
+    drill: trainingView(c,f,previous?.drill),
     selection: f.selected,
+    group: f.group,
     flow: f.flow,
     hint,
     teams: retain(
@@ -160,7 +164,7 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
     home: g.turned ? '귀가 ' + g.homes + ' / 12명' : '',
     state: plan ? '첫 명령 대기' : running ? '' : c.notice ? '자동 정지' : '일시정지',
     restActive: c.pending[f.selected].move?.kind === 'rest' || s.rest,
-    canUndo: !!q,
+    canUndo: c.escortPlan!==null || selected(f).some(i=>!!c.pending[i].move),
     busActive: f.busMode || c.busPlan >= 0,
     busMode: f.busMode,
     busUsed: g.bus.used,

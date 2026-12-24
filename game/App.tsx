@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { isFilm, type Campaign } from './campaign'
 import { useView } from './components/useView'
+import { Debrief, TrainingOrders } from './components/Training'
 import { Title } from './components/Title'
 import { Battlefield, Advisory } from './components/Battlefield'
 import { CommandBar, Header } from './components/CommandBar'
@@ -16,6 +17,8 @@ export function App({ client }: { client: Campaign }) {
   const { screen, panel } = state
   const tactical = screen === 'tactical'
   const film = isFilm(screen)
+  const debrief = screen === 'debrief'
+  const training = !!client.battle.session.game.training
 
   useLayoutEffect(() => client.attach(field.current!, city.current!, panorama.current!), [client])
   return (
@@ -23,14 +26,16 @@ export function App({ client }: { client: Campaign }) {
       <Title client={client} state={state} city={city} panorama={panorama} />
       <section
         id="theatre"
-        hidden={!tactical && !film}
-        className={tactical ? 'tactical' : ''}
+        hidden={!tactical && !film && !debrief}
+        className={tactical || debrief ? training ? 'tactical training' : 'tactical' : ''}
         data-film={film ? screen : undefined}
       >
         {tactical && <Header client={client} />}
         <div id="frame">
           <Battlefield field={field} battle={client.battle} active={tactical} />
           {tactical && <Advisory battle={client.battle} />}
+          {tactical && training && <TrainingOrders battle={client.battle} />}
+          {debrief && <Debrief client={client} />}
           {film && <Briefing client={client} />}
         </div>
         {tactical && <CommandBar client={client} />}

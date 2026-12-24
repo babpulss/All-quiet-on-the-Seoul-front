@@ -10,12 +10,14 @@ import { TitleLights } from './night'
 import { chapter, type Reel } from './story'
 import { clamp } from './world'
 import { Scene, type Pictures } from './scene'
+import type { Lesson } from './training'
+import { squadKey } from './selection'
 import { Battle } from './battle'
 import { ViewStore } from './view'
 
 export type Panel = 'guide' | 'settings' | 'roster' | 'sources' | 'menu'
 export type Settings = { speech: boolean; sound: boolean; auto: boolean; flow: boolean; reduced: boolean }
-type Screen = 'front' | 'tactical' | 'log' | Reel
+type Screen = 'debrief' | 'front' | 'tactical' | 'log' | Reel
 export type Shell = {
   screen: Screen
   panel: Panel | null
@@ -75,7 +77,7 @@ export class Campaign {
     const request = this.requestId
     const { settings } = this.shell.snapshot()
     this.resumeOnClose = false
-    if (screen === 'front' || screen === 'end') this.battle.leave()
+    if (screen === 'front' || screen === 'end' || screen === 'debrief') this.battle.leave()
     this.sound.reset()
     if (screen === 'brief') this.battle.cancelPointer()
     if (request !== this.requestId) return
@@ -103,7 +105,15 @@ export class Campaign {
     this.show('front')
   }
 
-  start(opening = false) {
+  train(id: Lesson) {
+    this.start(false, id)
+  }
+
+  retry() {
+    this.start(false, this.battle.session.game.training?.lesson)
+  }
+
+  start(opening = false, lesson?: Lesson) {
     const { settings, status } = this.shell.snapshot()
     if (status === 'loading' || status === 'error') return
     const request = ++this.requestId
@@ -144,13 +154,13 @@ export class Campaign {
       : ready
     const load = Effect.all([start, sound.prepare(files)], { concurrency: 'unbounded', discard: true })
     group.runSync(FiberHandle.run(group.active, load))
-    if (!wait) this.enter(opening, request)
+    if (!wait) this.enter(opening, request, lesson)
   }
 
-  private enter(opening: boolean, request: number) {
+  private enter(opening: boolean, request: number, lesson?: Lesson) {
     if (request !== this.requestId) return
     this.film.sheet = undefined
-    this.battle.reset(this.shell.snapshot().settings.auto)
+    this.battle.reset(this.shell.snapshot().settings.auto, lesson)
     if (request !== this.requestId) return
     this.show(opening ? 'opening' : 'tactical')
     if (request === this.requestId && globalThis.document?.hidden) this.lostFocus()
@@ -215,7 +225,8 @@ export class Campaign {
     }
     if (e.code === 'Escape') {
       e.preventDefault()
-      if (battle.drag || battle.focus.busMode) {
+      if (screen === 'debrief') return this.front()
+      if (battle.drag || battle.focus.busMode || battle.session.game.training?.confirm != null) {
         battle.cancelPointer()
         return
       }
@@ -229,19 +240,28 @@ export class Campaign {
     }
     if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
       if (film) this.next()
-      else if (screen === 'front' && status === 'ready') void this.start(true)
+      else if (screen === 'front' && status === 'ready') this.train(0)
       else if (screen === 'tactical' && battle.session.phase !== 'run') this.toggle()
       return
     }
     if (screen !== 'tactical') return
-    if (/^Digit[1-4]$/.test(e.code)) {
-      battle.pick(Number(e.code.slice(-1)) - 1)
+    const squad = squadKey(e.code)
+    if (squad !== undefined) {
+      e.preventDefault()
+      battle.pick(squad, e.shiftKey)
       return
     }
     const site = ['KeyA', 'KeyB', 'KeyC'].indexOf(e.code)
     if (site >= 0) {
       battle.deploy(site)
       return
+    }
+    if (battle.session.game.training) {
+      if (e.code === 'KeyQ') return battle.reinforce()
+      if (e.code === 'KeyE') return battle.record()
+      if (e.code === 'KeyP') return battle.publish()
+      if (e.code === 'KeyZ') return battle.escort(0)
+      if (e.code === 'KeyX') return battle.escort(2)
     }
     if (e.code === 'KeyF') {
       battle.chooseBus()
@@ -252,7 +272,7 @@ export class Campaign {
       battle.clearOrders()
       return
     }
-    if (e.code === 'KeyR') battle.send({ kind: 'rest', squad: battle.focus.selected })
+    if (e.code === 'KeyR') battle.rest()
   }
 
   private draw(now: number, city: TitleLights, scene: Scene) {
@@ -266,7 +286,11 @@ export class Campaign {
     }
     if (screen !== 'tactical') return
     const b = this.battle
-    if (b.tick(dt, now)) return this.show('end')
+    if (b.tick(dt, now)) {
+      if (!b.session.game.training) return this.show('end')
+      scene.battle(b.session, b.focus, now, settings.reduced)
+      return this.show('debrief')
+    }
     if (!b.dirty && (panel || b.session.phase !== 'plan')) return
     scene.battle(b.session, b.focus, now, settings.reduced)
     b.dirty = false

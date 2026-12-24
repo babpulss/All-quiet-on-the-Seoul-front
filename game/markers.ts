@@ -1,11 +1,13 @@
 import {fill,label,line,type Paint} from './ground'
 import {X,Y,centerOf,markers,markerBand} from './projection'
-import {clamp,areas,gaps,facilities,point,rank,restLine,validLine,type Game,type Line} from './world'
+import {shelter} from './rescue'
+import {position,clamp,areas,gaps,facilities,point,rank,restLine,validLine,type Game,type Line} from './world'
+import {groupLine,selected as selectedIds} from './selection'
 import {incoming} from './clash'
 import {supportLine,type Move} from './sim'
 import type {Session} from './controller'
 
-export type Focus={selected:number,preview:Line|null,busMode:boolean,flow:boolean,hoverGap:number,hoverArea:number,band?:ReturnType<typeof markerBand>}
+export type Focus={selected:number,group?:number[],box?:{start:{x:number,y:number},end:{x:number,y:number}},preview:Line|null,busMode:boolean,flow:boolean,hoverGap:number,hoverArea:number,band?:ReturnType<typeof markerBand>}
 const amber='#ffda7c',mint='#85f4df',orange='#ff956c'
 function token(c:Paint,x:number,y:number,msg:string,color:string){
   const w=msg.length*23+20
@@ -76,9 +78,9 @@ export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
     c.restore()
   }
   for(const s of g.squads){
-    const i=s.id,q=session.pending[i].move,selected=i===f.selected
+    const i=s.id,q=session.pending[i].move,selected=selectedIds(f).includes(i)
     const hover=selected&&f.hoverArea>=0&&f.hoverArea!==s.site
-    const pending=selected?f.preview:null
+    const pending=selected&&f.preview?groupLine(f.preview,selectedIds(f).indexOf(i)):null
     if(!q&&!hover&&!pending&&(!s.moving||s.arrived>36||s.advance||s.rally))continue
     const l=pending??(hover?supportLine(g,f.hoverArea,i):q?destination(g,q):s.line)
     const from=centerOf(g,i,tick)
@@ -87,17 +89,70 @@ export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
     else if(q)token(c,X(l.x),Y(l.y),String(i+1)+' 예약',amber)
   }
 }
+function rescueMarkers(c:Paint,g:Game,tick:number){
+  const t=g.training!
+  const people=t.people.filter(p=>p.state!=='gone').map(p=>({...position(p,tick),side:p.rescueGate??t.exit}))
+  if(!people.length)return
+  const first=people[0]
+  for(const side of [0,2] as const){
+    if(t.lesson===0&&side===2)continue
+    const aim=shelter(side),x=X(aim.x),y=Y(aim.y)
+    const color=g.zones[side].held?mint:orange
+    const lead=people.find(p=>p.side===side)
+    if(lead){
+      const ux=side===0?1:-1
+      route(c,X(lead.x),Y(lead.y),x+ux*26,y,tick,color)
+    }
+    fill(c,x-24,y-20,48,40,'#07131bed')
+    fill(c,x-15,y-5,30,10,color); fill(c,x-5,y-15,10,30,color)
+    token(c,x,y+46,side===0?'서측 구호소':'동측 구호소',color)
+  }
+  const hot=t.blocked!==null
+  const tint=hot?orange:mint
+  for(const a of people){
+    const x=X(a.x),y=Y(a.y)
+    c.beginPath();c.ellipse(x,y,15,7,0,0,Math.PI*2)
+    c.strokeStyle='#121827';c.lineWidth=6;c.stroke()
+    c.strokeStyle=tint;c.lineWidth=3;c.stroke()
+    for(const sign of [-1,1]){
+      line(c,x+sign*8,y-58,x,y-50,'#08121a',7)
+      line(c,x+sign*8,y-58,x,y-50,tint,4)
+    }
+  }
+  const tail=t.exit===null?first:people.reduce((a,b)=>t.exit===0?a.x>b.x?a:b:a.x<b.x?a:b)
+  const tx=clamp(X(tail.x),138,1782),ty=Y(tail.y)+74
+  line(c,tx,ty-16,X(tail.x),Y(tail.y)+10,'#111827',5)
+  line(c,tx,ty-16,X(tail.x),Y(tail.y)+10,tint,2)
+  token(c,tx,ty,(hot?'고립':t.exit===null?'구조 대기':'호송 중')+' '+people.length+'명',tint)
+
+  for(const s of t.support)if(s&&!s.returning&&s.people.length){
+    for(const p of s.people){
+      if(p.state==='gone')continue
+      const a=position(p,tick)
+      fill(c,X(a.x)-4,Y(a.y)+3,8,4,'#87c9ff')
+    }
+  }
+}
 export function overlay(c:Paint,session:Session,f:Focus,tick:number){
   const g=session.game
+  if(f.box){
+    const {start:a,end:b}=f.box
+    c.save()
+    c.fillStyle='#85f4df22';c.strokeStyle=mint;c.lineWidth=2
+    c.fillRect(X(a.x),Y(a.y),X(b.x)-X(a.x),Y(b.y)-Y(a.y))
+    c.strokeRect(X(a.x),Y(a.y),X(b.x)-X(a.x),Y(b.y)-Y(a.y))
+    c.restore()
+  }
   const marks=markers(g,tick,f.band)
   for(const s of g.squads){
-    const m=marks[s.id],p=centerOf(g,s.id,tick),active=f.selected===s.id
+    const m=marks[s.id],p=centerOf(g,s.id,tick),active=selectedIds(f).includes(s.id)
     const tx=X(p.x),ty=Y(p.y)-36
     const start=m.y+(m.y<ty?18:-18)
     line(c,m.x,start,tx,ty,'#0a1422bf',4)
     line(c,m.x,start,tx,ty,active?amber:'#b2f4f0a6',2)
     badge(c,m.x,m.y,s.id,active,s.org)
   }
+  if(g.training)rescueMarkers(c,g,tick)
   for(const [slot,x] of gaps.entries()){
     const selected=g.bus.slot===slot||session.busPlan===slot
     if(!f.busMode&&!selected||g.bus.stopped)continue

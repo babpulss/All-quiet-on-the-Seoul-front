@@ -1,58 +1,40 @@
 # 서울 전선 이상 없다
 
-**제1화 · 잠들지 않는 서울**
+**지휘 훈련 · 세종로 사거리**
 
-20시 53분 50초, 중앙 횡단보도가 뚫렸다. 4소대를 중앙에 붙일까, 다가오는 다음 행렬에 대비해 양쪽 출구부터 지킬까?
-
-**[브라우저에서 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · [조작법](#지휘) · [배포 상태](docs/play/verification.md#cloudflare-pages-공개-검증) · [실행 검증](docs/play/verification.md)
-
-![공개 버전에서 4소대가 2소대와 함께 중앙 횡단보도를 수복한 모습](docs/play/cloudflare-live.png)
-
-## 배포 현황
-
-| 항목 | 내용 |
-| --- | --- |
-| 웹 버전 | [all-quiet-on-the-seoul-front.pages.dev](https://all-quiet-on-the-seoul-front.pages.dev/) |
-| 배포 상태 | **공개 완료** · 2026년 12월 24일 · [배포 커밋 `4633834`](https://github.com/babpulss/All-quiet-on-the-Seoul-front/commit/4633834d93bd4bc2f91a0bd1f81c3a503c3082eb) |
-| 공개 범위 | 제1화 전체 · 한국어 음성 및 자막 · PC 브라우저 |
-| 검증 | [테스트 158개 통과 · 타입 검사 통과 · 작전일지까지 완주](docs/play/verification.md#effect-실행-환경-확장) |
-| 배포 방식 | `main` 소스를 빌드해 Cloudflare Pages에 직접 업로드 · [공개본 검증 결과](docs/play/verification.md#cloudflare-pages-공개-검증) |
+[기획서](docs/superpowers/specs/2026-12-24-rescue-rts-design.md) · [제작 순서](docs/superpowers/plans/2026-12-24-tutorials.md) · [실행 검증](docs/play/training.md)
 
 ## 첫 플레이
 
-1. PC에서 [게임 열기](https://all-quiet-on-the-seoul-front.pages.dev/)를 눌러. 오프라인에서는 [빌드](#다시-빌드하기)로 만든 `Seoul-Front-Pilot.html`을 브라우저로 열면 돼.
-2. **캠페인 시작**은 [당시 보도를 재구성한 도입부](docs/play/prologue.png) 52초와 상황 브리핑 29초를 거쳐 현장으로 이어져. **바로 지휘**로 시작하면 사거리에서 첫 명령을 기다려.
-3. 처음엔 기동 4소대가 선택돼 있어. **B 중앙 횡단보도**를 눌러 봐. 먼저 도착한 대원이 방패를 붙이고, 힘이 모이면 두 소대가 함께 전진해. 구령과 반격은 자동이야.
-4. 화면 위쪽의 **접근 시간**과 아래쪽의 **조직력**을 함께 봐. 다음 행렬이 도착하기 전에 지원을 보내고, 지친 소대는 후방으로 불러들여. 노란 옷 일행이 귀가할 땐 양옆 출구로 이어지는 길을 확인해.
-5. **21시에 세 곳 중 두 곳 이상**을 지키면 임무 완수야. 모두 잃은 채 10초가 지나면 조기 종료돼. 기본 속도에서 작전은 최대 6분 10초야. 30초간 이어지는 신문과 회고 뒤에 [작전일지](docs/play/report.png)가 열려.
+저장소에서 [빌드](#다시-빌드하기)한 뒤 `Seoul-Front-Pilot.html`을 PC 브라우저로 열어. 타이틀에서 원하는 훈련을 고르거나 **Enter**로 첫 훈련을 시작할 수 있어. 첫 명령을 내릴 때까지 전장은 멈춰 있어.
 
-<details>
-<summary>첫 판이 어렵다면</summary>
+| 훈련 | 시작 상황 | 배울 조작 |
+| --- | --- | --- |
+| 01 끊긴 무전 | 중앙에 4명 고립 | `4 → B`로 중앙을 수복하고 `Z`로 호송해. `1 → A`로 서쪽을 열어 둬. |
+| 02 뒤처진 세 명 | 5명 복귀, 서측 통로 단절 | 서측을 수복하거나 `X`로 동측으로 돌려. 돌아가는 동안에는 중앙이 필요해. |
+| 03 증원 요청 | 주목도 60 | `2 → Q`로 지원을 요청해. 실제 합류와 거점 확보를 확인하고 호송해. |
+| 04 현장의 기록 | 주목도 92 | 중앙을 되찾고 현장 소대로 `E`를 눌러 8초간 채증해. `P`로 공개하면 주목도가 67로 내려가. |
 
-4소대를 B로 보내고, 중앙에 **일제 반격**이 뜰 때 3소대를 A로 보내 봐. C를 내주는 대신 A와 B에 두 소대씩 남겨 두는 방법이야.
-
-조직력이 40 아래로 내려가면 숫자가 빨개져. [이 장면](docs/play/relief.png)에선 4소대가 중앙을 받치고 있고 2소대는 39까지 떨어졌어. `2` → `R`로 2소대를 복귀시켜. **재투입 가능**이 뜨면 `2` → `B`로 중앙에 다시 붙여. 마지막 45초에는 새로 교대하기 전에 남은 시간과 거점을 확인해.
-
-</details>
+마지막 대원이 구호소에 도착하면 바로 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. 결과 화면에서 같은 훈련을 다시 하거나 다음 훈련으로 넘어갈 수 있어.
 
 ## 지휘
 
-네 소대와 세 거점을 계속 한 화면에서 봐. 소대를 선택하고 원하는 거점을 누르면 바로 출발해. 첫 명령을 내리면 작전 시간이 흐르기 시작해.
-
 | 조작 | 효과 |
 | --- | --- |
-| `1` ~ `4` | 방패 1~3소대 또는 기동 4소대 선택. 대원, 부대 번호, 하단 카드도 클릭할 수 있어. |
-| `A` · `B` · `C` | 서측 계단 · 중앙 횡단보도 · 동측 출구 지원. 이동 중에 목적지를 바꿀 수 있어. |
-| `R` | 후방 복귀. 54명 중 40명이 돌아오면 조직력이 초당 5씩 회복돼. 0까지 떨어지면 강제로 복귀해. |
-| `Space` · `Backspace` | 정지·재개 / 선택한 소대의 예약 취소. 정지 중에는 소대별 마지막 명령 하나와 공용 버스 지시 하나를 예약할 수 있어. |
-| 우클릭 · 우클릭 드래그 | 도로에 직접 배치 / 폭 12~24로 대열 방향과 깊이 조절. 짧게 그을수록 뒤가 두꺼워져. |
-| `F` | 공용 버스 한 대를 부르고 정차할 통로 선택. 출발 전까지 다시 눌러 취소할 수 있어. |
-| `1×` · `2×` | 배속 전환. 내레이션과 무전은 원래 말하는 속도를 유지해. |
-| `Esc` · `M` | 드래그나 정차 위치 선택 취소, 작전 메뉴 / 전체 음소거 |
+| 숫자열·숫자패드 `1~4` | 소대 선택. 화면의 대원이나 소대 카드도 클릭할 수 있어. |
+| `Shift` + 번호 또는 클릭, 왼쪽 드래그 | 선택을 더하거나 빼고 여러 소대를 한꺼번에 선택해. |
+| `A` · `B` · `C` | 서측 계단 · 중앙 횡단보도 · 동측 출구로 지원해. |
+| 우클릭 · 오른쪽 드래그 | 도로에 직접 배치하거나 대열의 폭과 방향을 정해. |
+| `Z` · `X` | 서측 · 동측 호송. 첫 훈련에서는 서측만 쓸 수 있어. |
+| `Q` | 선택한 소대에 12명 증원. 주목도 +16. 호출 후 60부터 출발 대기 4초, 80부터 10초, 100이면 경질돼. |
+| `E` · `P` | 중앙 현장 채증 · 기록 공개. 채증 중 자리를 옮기면 중단돼. |
+| `R` · `F` | 후방 복귀 · 공용 버스 정차 위치 선택 |
+| `Space` · `Backspace` | 정지·재개 · 선택한 소대 명령과 호송 예약 취소 |
+| `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
 
-횡단보도 폭 18열 가운데 9열 이상을 차지하고 상대보다 우세한 상태를 3초간 유지해야 거점이 넘어와. 전열이 선을 지나 더 멀리 밀고 가도 확보 상태는 유지돼. 대원이 모두 떠나면 즉시 잃어.
+## 버전 구분
 
-첫 거점 상실과 노란 옷 일행의 귀가 시작 때 자동으로 멈춰. **환경 설정**에서 자동 정지, 행렬 방향, 조명과 움직임, 음성만 끄기를 조절할 수 있어.
+`main`의 개발 대상은 네 가지 지휘 훈련이야. 이전 시간제 방어 작전은 로컬 브랜치 `archive/seoul-front-before-tutorials`의 `769b059`에 보관했어. [기존 공개 링크](https://all-quiet-on-the-seoul-front.pages.dev/)와 [공개판 검증 내역](docs/play/verification.md#cloudflare-pages-공개-검증)은 이전 버전이야.
 
 ## Cloudflare Pages
 
@@ -83,21 +65,21 @@ bun run typecheck
 bun run build
 cd ..
 bun test
-bun game/playcheck.ts
+bun test game/{selection,training,support-drill}.test.ts game/training-ui.test.tsx
 ```
 
 - `game/`에서 `bun run build`를 실행하면 React, Effect와 게임 코드를 오프라인 HTML과 Cloudflare Pages용 폴더 및 ZIP으로 묶어. 루트에서 `bun game/distribute.ts`를 실행해도 같아.
-- `bun game/playcheck.ts`는 거점 고정 256판, 직접 배치 96판, 교대 지휘 96판을 비교해. `--full`을 붙이면 직접 배치를 1,152판으로 넓히고 버스 배치 1,024판과 화면 신호에 반응하는 192판도 실행해.
+- 이전 작전의 `bun game/playcheck.ts`는 거점 고정 256판, 직접 배치 96판, 교대 지휘 96판을 비교해. `--full`을 붙이면 직접 배치를 1,152판으로 넓히고 버스 배치 1,024판과 화면 신호에 반응하는 192판도 실행해.
 - 단일 HTML만 갱신할 때는 `bun game/pack.ts`를 실행해.
 - 원본 시험판은 `prototype/`과 `Seoul-Front.html`에 그대로 있어.
 
 ## 화면과 게임 진행
 
-- [App.tsx](game/App.tsx)와 [components/](game/components/)에서 React로 타이틀, 브리핑, 거점, 소대 카드, 명령판, 설정, 작전일지를 표시해. 전술 화면에서 버튼과 단축키는 같은 [Battle](game/battle.ts) 명령을 사용해.
-- [Lifetime](game/lifetime.ts)이 실행 중인 Effect의 시계와 진단 환경을 유지해. [캠페인](game/campaign.ts)은 `FiberHandle`로 최신 시작 요청만 살려 둬. 도입부 로딩 중에 바로 지휘를 누르면 전장으로 넘어가.
+- [App.tsx](game/App.tsx)와 [components/](game/components/)에서 React로 훈련 목록, 거점, 소대 카드, 명령판, 설정, 훈련 결과를 표시해. 전술 화면에서 버튼과 단축키는 같은 [Battle](game/battle.ts) 명령을 사용해.
+- [Lifetime](game/lifetime.ts)이 실행 중인 Effect의 시계와 진단 환경을 유지해. [캠페인](game/campaign.ts)은 `FiberHandle`로 최신 시작 요청만 살려 둬. 훈련을 바꿀 때 이전 작전의 예약과 무전을 정리해.
 - [오디오 캐시](game/audio-bank.ts)에서 다운로드와 디코딩을 공유해. 성공한 파일만 보관하고, 외부 파일은 실패하면 150ms 뒤 한 번 더 시도해. [거점별 접근음](game/sound.ts)은 `FiberMap`으로 관리해. 배속과 정지 상태가 바뀌면 남은 시간에 맞춰 재생해.
 - [전황 전달](game/field-events.ts)은 한 작전마다 `PubSub`를 열어 무전·자막·작전일지에 같은 사건을 전달해. 다른 무전에 가린 첫 수복도 일지에 남아. [접근 무전](game/reports.ts)은 작전 시간으로 26틱 뒤에 전달해.
-- [tactics.ts](game/tactics.ts)는 4틱마다 필요한 소대의 대열을 계산하고 행렬이 접근할 땐 거점을 선택해. 각 판단을 짧은 Effect Fiber로 실행하고 [commands.ts](game/commands.ts)의 큐가 입력과 판단 결과를 순서대로 반영해. 576명의 이동과 충돌은 같은 격자를 쓰기 때문에 한 스레드에서 순서대로 처리해.
+- [tactics.ts](game/tactics.ts)는 4틱마다 필요한 소대의 대열을 계산하고 행렬이 접근할 땐 거점을 선택해. 각 판단을 짧은 Effect Fiber로 실행하고 [commands.ts](game/commands.ts)의 큐가 입력과 판단 결과를 순서대로 반영해. 이동과 충돌은 같은 격자를 쓰기 때문에 한 스레드에서 순서대로 처리해.
 - [hud.ts](game/hud.ts)에서 표시할 값만 추려. [useView](game/components/useView.ts)는 `useSyncExternalStore`로 변경을 구독해. 대원 좌표와 드래그 미리보기는 [Canvas](game/scene.ts)에 바로 그려.
 - [Effect 도입 계획](docs/superpowers/plans/2026-12-24-effect.md) · [적용 범위와 규칙](docs/superpowers/specs/2026-12-24-effect.md) · [전환 전후 측정값](docs/play/verification.md#effect-도입-전후)
 
@@ -109,7 +91,7 @@ bun game/playcheck.ts
 
 ## 제작과 출처
 
-- `game/world.ts`, `routing.ts`, `clash.ts`, `sim.ts`가 대원 216명과 참가자 360명의 이동과 교전을 0.1초마다 계산해. `controller.ts`가 정지와 배속을, `outcome.ts`가 결말과 사진 선정을 담당해.
+- [훈련 설정](game/training.ts)에서 시작 위치와 목표를 골라. [구조 판정](game/rescue.ts)과 [증원·채증](game/support.ts)은 `world.ts`, `routing.ts`, `clash.ts`, `sim.ts`와 같은 격자에서 0.1초마다 계산해. `controller.ts`가 정지와 배속을 담당해.
 - `game/scene.ts`, `street.ts`, `backdrop.ts`, `markers.ts`에서 픽셀 전장과 명령을 그려. [유닛 제작 코드](art/units/)에서 12종의 기본 3동작과 4종의 충돌 자세를 8방향, 12프레임으로 생성해. 빌드하면 `Seoul-Front-Units.html` 도감과 시트 40장 및 기준점을 담은 `output/units/Seoul-Front-Sprites.zip`이 생겨. 살수차는 도감에만 나와.
 - `game/story.ts`, `film.ts`, `sound.ts`에 장면, 한국어 자막, 무전과 기사 출처를 정리했어. 도입부는 당시 보도를 참고해 사진과 중계 화면을 재구성했어. 여섯 배역의 목소리는 합성 음성이고 작전, 인물, 다음 날 신문은 창작이야.
 - [교전 설계](docs/superpowers/specs/2026-12-23-crossing-design.md) · [단편 기획과 자료 목록](docs/superpowers/specs/2026-12-23-seoul-front-pilot-design.md) · [두 진영 편성](docs/superpowers/specs/2026-12-23-seoul-front-units-design.md) · [실제 집회 결과를 다룬 6월 11일 MBC 뉴스데스크](https://imnews.imbc.com/replay/2008/nwdesk/article/2176084_30609.html)

@@ -1,3 +1,4 @@
+import type {Training} from './training'
 import {CommandQueue} from './commands'
 
 // Map units are one walking place wide. Discrete cells are exclusive, while
@@ -33,8 +34,9 @@ export function zoneFor(k:number) {
   const x=col(k)
   return areas.findIndex(a=>x>=a.x-9&&x<a.x+9)
 }
-export type CrowdState='north'|'wait'|'choir'|'watch'|'return'|'gone'|'duty'
+export type CrowdState='north'|'wait'|'choir'|'watch'|'return'|'gone'|'duty'|'rescue'|'relief'
 export type Agent={
+  rescueGate?:0|2,
   id:number,team:number,role:string,state:CrowdState,cell:number,from:number,moved:number,due:number,
   face:number,offset:number,goal:number,rank:number,launch:number,entered:number,wait:number,
   pressure:number,injured:boolean,holdUntil:number,turnAt:number,lastAdvance:number,
@@ -61,8 +63,8 @@ export type Mark='turn'|'last'|'damage'|'end'
 export type Signal={tick:number,code:string,message:string,area?:number}
 export type Shot={tick:number,people:Agent[],bus:Bus}
 export type Game={
-  commands:CommandQueue,
-  tick:number,fronts:Exchange[],end:'collapse'|'time'|null,lost:number,squads:Squad[],people:Agent[],zones:Zone[],
+  training?:Training,commands:CommandQueue,
+  tick:number,fronts:Exchange[],end:'collapse'|'time'|'rescued'|'isolated'|'dismissed'|'withdrawn'|null,lost:number,squads:Squad[],people:Agent[],zones:Zone[],
   bus:Bus,occ:Int16Array,blocked:Uint8Array,paths:Map<string,Int16Array>,events:Signal[],
   homes:number,turned:boolean,injuries:number,damage:Damage|null,wear:number[],broken:boolean[],
   shots:Partial<Record<Mark,Shot>>,firstLoss:boolean,warnAt:number,
@@ -112,35 +114,36 @@ export function makeLine(a:Point,b:Point,previous=0):Line{
   if(Math.cos(angle-previous)<0)angle+=Math.PI
   return {x:Math.round((a.x+b.x)*.5),y:Math.floor((a.y+b.y)*.5),angle,width:clamp(Math.round(len),12,24)}
 }
-export function newGame():Game{
+export function spawnAgent(g:Game,cell:number,role:string,state:CrowdState,team=-1,goal=0,rank=0,launch=0){
+  if(g.occ[cell]!==-1||g.blocked[cell])throw Error('중복된 초기 위치 '+cell)
+  const id=g.people.length
+  const a:Agent={id,cell,from:cell,team,role,state,goal,launch,rank,
+    moved:-20,due:0,face:team<0?0:4,offset:(id*97+13)%101,entered:-1,wait:0,pressure:0,injured:false,
+    turnAt:0,holdUntil:0,retired:false,lastAdvance:-1,route:-1,routeUntil:0,strides:0}
+  g.occ[cell]=id;g.people.push(a)
+  return a
+}
+export function newGame(centreHeld=false):Game{
   const bus:Bus={x:103,y:15,slot:-1,launch:-1,used:false,stopped:false,waiting:false,moved:-10,ox:103,oy:15}
   const g:Game={
     commands:new CommandQueue(),
-    tick:0,fronts:areas.map((_,i)=>front(i)),end:null,lost:0,squads:[],people:[],zones:areas.map((_,i)=>({held:i!==1,police:i===1?0:18,north:i===1?12:0,progress:0})),
+    tick:0,fronts:areas.map((_,i)=>front(i)),end:null,lost:0,squads:[],people:[],zones:areas.map((_,i)=>({held:centreHeld||i!==1,police:i===1&&!centreHeld?0:18,north:i===1&&!centreHeld?12:0,progress:0})),
     bus,occ:new Int16Array(size).fill(-1),blocked:new Uint8Array(size),paths:new Map(),events:[],homes:0,
     turned:false,injuries:0,damage:null,wear:[0,0],broken:[false,false],shots:{},firstLoss:false,
     warnAt:-200,crowding:[],orders:0,busObstacle:busCells(bus)
   }
   for(let k=0;k<size;k++)if(!walkable(k))g.blocked[k]=1
   for(const cell of g.busObstacle)g.blocked[cell]=2
-  function spawn(cell:number,role:string,state:CrowdState,team=-1,goal=0,rank=0,launch=0){
-    if(g.occ[cell]!==-1||g.blocked[cell])throw Error('중복된 초기 위치 '+cell)
-    const id=g.people.length
-    const a:Agent={id,cell,from:cell,team,role,state,goal,launch,rank,
-      moved:-20,due:0,face:team<0?0:4,offset:(id*97+13)%101,entered:-1,wait:0,pressure:0,injured:false,
-      turnAt:0,holdUntil:0,retired:false,lastAdvance:-1,route:-1,routeUntil:0,strides:0}
-    g.occ[cell]=id;g.people.push(a)
-    return a
-  }
+  const spawn=spawnAgent.bind(null,g)
   const bend=(x:number)=>Math.abs(x+.5-60)>=6?1:Math.abs(x+.5-60)<3?-1:0
   for(let i=0;i<4;i++){
-    const line:Line={x:[23,60,97,32][i],y:[35,30,35,16][i],angle:0,width:18}
-    const post=rank(line).map(k=>i===1?k+bend(col(k))*W:k)
+    const line:Line={x:[23,60,97,32][i],y:[35,centreHeld?35:30,35,16][i],angle:0,width:18}
+    const post=rank(line).map(k=>i===1&&!centreHeld?k+bend(col(k))*W:k)
     const members=post.map((k,j)=>spawn(k,j===45?'chief':i===3?'mobile':'shield','duty',i,0,j))
-    g.squads.push({site:i===3?-1:i,assigned:0,id:i,line,org:i===1?60:100,post,target:new Set(post),members,flow:null,arrived:54,rest:false,
+    g.squads.push({site:i===3?-1:i,assigned:0,id:i,line,org:i===1&&!centreHeld?60:100,post,target:new Set(post),members,flow:null,arrived:54,rest:false,
       rally:0,advance:0,ready:0,quiet:0,contact:0,contactSite:-1,backing:0,moving:false,started:0,lastLow:-300,blocked:false})
   }
-  for(let n=0;n<12;n++){
+  for(let n=0;n<(centreHeld?0:12);n++){
     const a=spawn(at(54+n,31+bend(54+n)),'lead','north',-1,1,n)
     a.entered=0
   }
@@ -172,7 +175,7 @@ export function newGame():Game{
       const width=[24,27,30,35][wave]
       const x=areas[lane].x-Math.floor(width/2)
       const spot=wave?gather(x,[0,60,66,72][wave],width,[0,6,6,7][wave]):
-        gather(areas[lane].x-9+(j*7)%18,(lane===1?32:37)+Math.floor(j/18)*(lane===1?2:4),1,lane===1?2:4)
+        gather(areas[lane].x-9+(j*7)%18,(lane===1&&!centreHeld?32:37)+Math.floor(j/18)*(lane===1&&!centreHeld?2:4),1,lane===1&&!centreHeld?2:4)
       const role=j===0&&wave===0?'chant':j===2?'march':j%5===4?'lead':'candle'
       const start=wave?time+Math.floor(j*110/count):j%5
       const person=spawn(spot,role,wave?'wait':'north',-1,lane,j,start)

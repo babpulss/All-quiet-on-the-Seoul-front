@@ -1,4 +1,5 @@
 import {areas,at,col,row,signal,W,type Agent,type Exchange,type Game,type Zone} from './world'
+import {fieldSupport} from './support'
 import {move,press} from './routing'
 
 import {activeWave,announce} from './tactics'
@@ -45,7 +46,7 @@ function contact(g:Game,f:Exchange){
     files.push({x,head,shield,depth})
   }
   f.contact=hits
-  f.defense=weights.reduce((n,num,i)=>n+num*(.28+.0072*g.squads[i].org),0)/54
+  f.defense=fieldSupport(g,f.id)+weights.reduce((n,num,i)=>n+(g.training?.recorder===i?0:num)*(.28+.0072*g.squads[i].org),0)/54
   return {files,participants:g.squads.filter(s=>weights[s.id]>0)}
 }
 
@@ -105,7 +106,7 @@ function resolve(g:Game,f:Exchange,{files,participants}:ReturnType<typeof contac
   }
   const hot=activeWave(g,f)
   const fighting=f.contact>=4
-  const needed=hot?f.force:1.04
+  const needed=g.training&&i!==1?.58:hot?f.force:1.04
   if(f.brace===t){
     if(f.defense<needed*.83||!fighting)return
     f.hit=t;f.rush=t+rushTicks;f.counters++

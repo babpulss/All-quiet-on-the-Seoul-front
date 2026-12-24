@@ -1,3 +1,4 @@
+import { Courses } from './Training'
 import type { Ref } from 'react'
 import type { Campaign, Shell } from '../campaign'
 
@@ -31,22 +32,7 @@ export function Title({ client, state, panorama, city }: Props) {
           <span>이상 없다</span>
         </h1>
         <p className="english">ALL QUIET ON THE SEOUL FRONT</p>
-        <p className="episode">
-          <span>01</span> 잠들지 않는 서울
-        </p>
-        <div className="start">
-          <button
-            id="begin"
-            className="primary"
-            disabled={status !== 'ready'}
-            onClick={() => void client.start(true)}
-          >
-            캠페인 시작 <span>▶</span>
-          </button>
-          <button id="quick" disabled={status !== 'ready' && status !== 'voice'} onClick={() => void client.start()}>
-            바로 지휘
-          </button>
-        </div>
+        <Courses client={client} ready={status==='ready'} />
         <div className="links">
           <button data-panel="guide" onClick={() => client.open('guide')}>
             조작법

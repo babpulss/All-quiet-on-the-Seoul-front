@@ -6,7 +6,7 @@ import { sitePosition, markerBand } from '../projection'
 import { pointer } from '../pointer'
 import { useView } from './useView'
 
-type TargetProps = { battle: Battle; site: Site; selected: number; help: boolean; marker?: Ref<HTMLButtonElement> }
+type TargetProps = { battle: Battle; site: Site; selected: string; help: boolean; marker?: Ref<HTMLButtonElement> }
 
 const Target = memo(function Target({ battle, site, selected, help, marker }: TargetProps) {
   const i = site.id,
@@ -23,9 +23,9 @@ const Target = memo(function Target({ battle, site, selected, help, marker }: Ta
       id={'area' + i}
       style={{ left: p.x / 19.2 + '%', top: p.y / 9.6 + '%' }}
       className={classes.filter(Boolean).join(' ')}
-      title={selected + 1 + '소대 → ' + area.name + ' 지원 · 방패 ' + site.police + '열 / 행렬 ' + site.north + '열'}
+      title={selected + '소대 → ' + area.name + ' 지원 · 방패 ' + site.police + '열 / 행렬 ' + site.north + '열'}
       onClick={() => battle.deploy(i)}
-      onContextMenu={e => {
+      onContextMenu={(e) => {
         e.preventDefault()
         battle.deploy(i)
       }}
@@ -42,7 +42,7 @@ const Target = memo(function Target({ battle, site, selected, help, marker }: Ta
 })
 
 export function Sites({ battle }: { battle: Battle }) {
-  const { phase, selection, sites } = useView(battle.hud)
+  const { phase, selection, group, sites, drill } = useView(battle.hud)
   const control = useRef<HTMLButtonElement>(null)
   const layer = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -57,14 +57,14 @@ export function Sites({ battle }: { battle: Battle }) {
   }, [battle])
   return (
     <nav ref={layer} id="areas" className="hud" aria-label="지원할 거점">
-      {sites.map(s => (
+      {sites.map((s) => (
         <Target
           key={s.id}
           site={s}
           battle={battle}
-          selected={selection}
+          selected={(group ?? [selection]).map((id) => id + 1).join('·')}
           marker={s.id === 1 ? control : undefined}
-          help={phase === 'plan' && s.id === 1 && selection === 3}
+          help={phase === 'plan' && (drill?.id === 1 ? s.id === 0 : s.id === 1 && selection === 3)}
         />
       ))}
     </nav>
@@ -126,12 +126,12 @@ export function Battlefield({
         width="1920"
         height="960"
         aria-label="세종로 사거리 전체 조감"
-        onContextMenu={e => e.preventDefault()}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={point}
         onPointerMove={point}
         onPointerUp={point}
         onPointerCancel={() => battle.cancelPointer()}
-        onLostPointerCapture={e => {
+        onLostPointerCapture={(e) => {
           if (battle.drag?.id === e.pointerId) battle.cancelPointer()
         }}
       />

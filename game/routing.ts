@@ -42,7 +42,7 @@ export function move(g:Game,p:Agent,to:number,delay:number){
   p.wait=0
   return true
 }
-function seek(g:Game,a:Agent,f:Int16Array,delay:number,tx:number,ty:number){
+export function seek(g:Game,a:Agent,f:Int16Array,delay:number,tx:number,ty:number){
   const start=a.cell,initial=f[start]
   if(initial<=0)return false
   let score=Infinity,chosen=-1
@@ -208,7 +208,7 @@ function spread(g:Game,p:Agent,x:number,y:number,mid:number){
   p.face=0;p.wait++
 }
 export function crowdStep(g:Game,p:Agent){
-  if(p.state==='gone'||p.state==='choir')return
+  if(p.state==='gone'||p.state==='choir'||p.state==='rescue'||p.state==='relief')return
   if(p.state==='wait'){
     if(g.tick<p.launch)return
     p.state='north'

@@ -1,11 +1,13 @@
 import {areas,busCells,col,endTick,facilities,gaps,rank,restLine,row,signal,snapshot,turnTick,
   validLine,W,type Game,type Line,type Squad,type Agent,type Damage} from './world'
+import {cancelRecord,supportStep} from './support'
+import {rescueStep} from './rescue'
 import {crowdStep,squadStep,free} from './routing'
 import {activeWave,clash,checkZones,lineUp} from './clash'
 export {ownership} from './clash'
 
 export type Move={kind:'place',squad:number,line:Line}|{kind:'rest',squad:number}|{kind:'support',squad:number,area:number}
-export type Command=Move|{kind:'bus',slot:number}|{kind:'cancelBus'}
+export type Command=Move|{kind:'escort',area:0|2}|{kind:'bus',slot:number}|{kind:'cancelBus'}
 function place(s:Squad,line:Line,tick:number,rest:boolean) {
   s.line={...line};s.post=rank(line);s.target=new Set(s.post)
   s.rally=0;s.advance=0;s.rest=rest;s.started=tick;s.ready=0;s.blocked=false;s.arrived=0
@@ -35,6 +37,14 @@ function closeFormation(g:Game,site:number){
 function direct(g:Game,s:Squad,c:Move){
   const old=s.site
   if(c.kind==='support'&&c.area===old)return
+  if(g.training){
+    cancelRecord(g,s.id)
+    const support=g.training.support[s.id]
+    if(support){
+      support.arrived=0
+      if(c.kind==='rest')support.returning=true
+    }
+  }
   const l=c.kind==='support'?supportLine(g,c.area,s.id):c.kind==='rest'?restLine(s.id):c.line
   s.site=c.kind==='support'?c.area:-1
   s.assigned=++g.orders
@@ -43,6 +53,15 @@ function direct(g:Game,s:Squad,c:Move){
 }
 export function reason(g:Game,c:Command){
   if(g.end)return '작전이 끝났어'
+  if(c.kind==='escort'){
+    const t=g.training
+    if(!t||t.lesson===0&&c.area!==0)return '서측으로 호송하라'
+    if(t.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '전원 출구 통과'
+    if(t.lesson===2&&!t.joined)return '지원 분대를 먼저 합류시켜라'
+    if(t.lesson===3&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하라'
+    if(t.exit===null&&!g.zones[1].held)return '중앙을 먼저 수복하라'
+    return ''
+  }
   if(c.kind==='cancelBus')return g.bus.used||g.bus.slot<0?'취소할 차량이 없어':''
   if(c.kind==='bus'){
     if(c.slot!==0&&c.slot!==1)return '정차 위치를 골라 줘'
@@ -61,6 +80,7 @@ export function reason(g:Game,c:Command){
 export function order(g:Game,c:Command):string{
   const error=reason(g,c)
   if(error)return error
+  if(c.kind==='escort'){g.training!.exit=c.area;return ''}
   if(c.kind==='cancelBus'){g.bus.slot=-1;g.bus.launch=-1;g.bus.waiting=false;return ''}
   if(c.kind==='bus'){
     g.bus.slot=c.slot;g.bus.launch=g.tick+20
@@ -201,6 +221,7 @@ export function step(g:Game){
   for(let j=216;j<g.people.length;j++)crowdStep(g,g.people[j])
   if(before<12&&g.homes===12)snapshot(g,'last')
   clash(g);stamina(g);pressure(g);checkZones(g)
+  if(g.training){supportStep(g);if(!g.end)rescueStep(g);return}
   g.lost=g.zones.some(z=>z.held)?0:g.lost+1
   if(g.lost>=100||g.tick>=endTick){
     g.end=g.lost>=100?'collapse':'time';snapshot(g,'end')
