@@ -7,7 +7,7 @@ const paths:Record<string,string>={
   cover:'../docs/superpowers/specs/frames/crossing.png',night:'../art/sejongno/sejongno-night.png',
   tv:'../docs/superpowers/specs/frames/crossing-tv-reconstruction.png',
   memory:'../docs/superpowers/specs/frames/yellow-jacket-newsprint-reconstruction.png',
-  history:'media/history.png',
+  history:'media/history.png',dispatch:'media/audio/dispatch.mp3',
 }
 for(const id of ['memory','archive','command','orders','one','two','three','evening','plaza','rally','gear','squelch','bus','steps','stage','wave','impact']){
   paths[id==='memory'?'memo':id]='media/audio/'+id+'.mp3'
@@ -28,7 +28,7 @@ export async function pack(folder?:string){
       define:{'process.env.NODE_ENV':JSON.stringify('production')}
     }),
     Bun.file(join(here,'index.html')).text(),
-    Bun.file(join(here,'game.css')).text(),
+    Promise.all(['game.css','training.css'].map(name=>Bun.file(join(here,name)).text())).then(parts=>parts.join('\n')),
     Promise.all(Object.entries(paths).map(async ([name,path])=>{
       const file=Bun.file(join(here,path))
       const bytes=Buffer.from(await file.arrayBuffer())

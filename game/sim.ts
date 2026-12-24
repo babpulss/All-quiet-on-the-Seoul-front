@@ -71,7 +71,7 @@ export function reason(g:Game,c:Command){
   }
   const s=g.squads[c.squad]
   if(!s)return '소대를 선택해 줘'
-  if(c.kind==='place'||c.kind==='rest')return validLine(g,c.kind==='rest'?restLine(c.squad):c.line)?'':'도로의 빈 곳에 대열을 그어 줘'
+  if(c.kind==='place'||c.kind==='rest')return validLine(g,c.kind==='rest'?restLine(c.squad):c.line)?'':'빈 도로에 대열을 지정하라'
   if(c.kind!=='support')return '지원할 곳을 선택해 줘'
   if(!Number.isInteger(c.area)||!areas[c.area])return '거점을 골라 줘'
   if(s.site===c.area)return ''

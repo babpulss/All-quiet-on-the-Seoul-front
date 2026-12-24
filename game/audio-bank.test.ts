@@ -436,3 +436,28 @@ test('closing an audio bank interrupts every listener before a shared decoder re
   await Effect.runPromise(Effect.withSupervisor(check, monitor))
   expect(Diagnostics.unjoinedDefectsUnsafe(monitor)).toEqual([])
 })
+
+test('a slow first decode plays only the current distress call, with no stale briefing after a restart', async () => {
+  const { Battle } = await import('./battle')
+  const waiting = Promise.withResolvers<AudioBuffer>()
+  const bank = new AudioBank({ dispatch: 'data:audio/mpeg,dispatch' }, { decodeAudioData: () => waiting.promise })
+  const { sound, context, played } = playback(bank)
+  const b = new Battle(sound)
+  try {
+    b.reset(false, 0)
+    b.tick(0, 0)
+    b.reset(false, 1)
+    b.tick(0, 0)
+    expect(b.messages.snapshot().radio).toContain('세 명')
+    expect(played).toHaveLength(0)
+    context.currentTime = 0.3
+    waiting.resolve(clip)
+    await Effect.runPromise(sound.prepare(['dispatch']))
+    b.tick(0, 300)
+    expect(played).toEqual([0])
+  } finally {
+    waiting.resolve(clip)
+    b.leave()
+    sound.dispose()
+  }
+})

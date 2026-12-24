@@ -94,3 +94,179 @@ test('the field and squad cards agree on who will receive a group order', () => 
   expect(render(c)).toContain('4·1소대 → 서측 계단 지원')
   c.front()
 })
+
+function button(markup: string, id: string) {
+  const element = markup.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'))?.[0]
+  expect(element).toBeDefined()
+  return element!
+}
+
+test('an already selected reserve gets one direct instruction and no duplicate defense controls', () => {
+  const c = client()
+  c.train(0)
+  const { battle } = c
+  const hint = () => battle.hud.snapshot().drill!.hint
+  expect(hint()).toContain('B')
+  expect(hint()).not.toContain('선택')
+  const field = render(c).split('id="theatre"')[1]
+  expect(field).not.toContain('id="desk"')
+  expect(field).not.toContain('id="orders"')
+  expect(field).not.toContain('id="reinforce"')
+  expect(field).not.toContain('id="escort2"')
+  expect(button(field, 'escort0')).toContain('disabled')
+  battle.pick(0)
+  expect(hint()).toContain('4소대')
+  battle.pick(3)
+  battle.deploy(1)
+  battle.tick(21000, performance.now())
+  expect(button(render(c), 'escort0')).not.toContain('disabled')
+  expect(hint()).toContain('서측')
+  c.front()
+})
+
+test('both map shelters follow the scheduled detour, cancellation and actual release', () => {
+  const c = client()
+  c.train(1)
+  const { battle } = c
+  expect(button(render(c), 'escort0')).toContain('aria-pressed="true"')
+  battle.toggle()
+  battle.halt()
+  battle.escort(2)
+  expect(battle.session.game.training?.exit).toBe(0)
+  expect(button(render(c), 'escort2')).toContain('aria-pressed="true"')
+  expect(button(render(c), 'undo')).not.toContain('disabled')
+  expect(battle.hud.snapshot().drill?.hint).toContain('동측')
+  battle.clearOrders()
+  expect(button(render(c), 'escort0')).toContain('aria-pressed="true"')
+  battle.escort(2)
+  battle.toggle()
+  expect(battle.session.game.training?.exit).toBe(2)
+  c.front()
+})
+
+test('the selected squad gets the reinforcement cost and a live count after departure', () => {
+  const c = client()
+  c.train(2)
+  const { battle } = c
+  expect(battle.hud.snapshot().drill?.hint).not.toContain('선택')
+  expect(render(c)).toContain('60 → 76')
+  battle.pick(0, true)
+  expect(button(render(c), 'reinforce')).toContain('disabled')
+  battle.pick(1)
+  battle.reinforce()
+  battle.tick(3000, performance.now())
+  expect(button(render(c), 'reinforce')).toContain('disabled')
+  expect(render(c)).toContain('출발 1초 전')
+  battle.tick(6000, performance.now())
+  expect(render(c)).toMatch(/합류 \d+\/12/)
+  c.front()
+})
+
+test('only one squad at the cleared crossing can record, and publication needs eight full seconds', () => {
+  const c = client()
+  c.train(3)
+  const { battle } = c
+  expect(render(c)).toContain('92 → 100')
+  battle.reinforce()
+  expect(button(render(c), 'cancelCall')).toBeDefined()
+  battle.cancelPointer()
+  expect(render(c)).not.toContain('id="cancelCall"')
+  expect(button(render(c), 'captureEvidence')).toContain('disabled')
+  battle.deploy(1)
+  battle.tick(21000, performance.now())
+  expect(button(render(c), 'captureEvidence')).not.toContain('disabled')
+  battle.pick(0, true)
+  expect(button(render(c), 'captureEvidence')).toContain('disabled')
+  battle.pick(0)
+  expect(button(render(c), 'captureEvidence')).toContain('disabled')
+  battle.pick(3)
+  battle.record()
+  battle.tick(7900, performance.now())
+  expect(button(render(c), 'captureEvidence')).toContain('disabled')
+  expect(render(c)).not.toContain('id="publish"')
+  battle.tick(100, performance.now())
+  battle.halt()
+  expect(button(render(c), 'publish')).toContain('disabled')
+  battle.toggle()
+  expect(button(render(c), 'publish')).not.toContain('disabled')
+  battle.publish()
+  expect(render(c)).toContain('67 → 83')
+  expect(render(c)).not.toContain('id="publish"')
+  c.front()
+})
+
+test('the briefing previews the selected drill without deploying and Enter launches that drill', () => {
+  const c = client()
+  const key = (code: string) => c['keyboard']({ code, preventDefault() {} } as KeyboardEvent)
+  expect(render(c)).toContain('고립된 4명을 서측으로 호송하라')
+  key('ArrowRight')
+  expect(render(c)).toContain('남은 3명의 복귀로를 열어라')
+  key('ArrowRight')
+  expect(c.shell.snapshot().screen).toBe('front')
+  expect(render(c)).toContain('지원 분대를 합류시켜 4명을 구하라')
+  key('Enter')
+  expect(c.battle.session.game.training?.lesson).toBe(2)
+  expect(c.battle.session.phase).toBe('plan')
+  c.front()
+  expect(button(render(c), 'course2')).toContain('aria-pressed="true"')
+  c.train(3)
+  c.front()
+  expect(button(render(c), 'course3')).toContain('aria-pressed="true"')
+})
+
+test('the report counts arrivals by actual gate and keeps earlier evacuees separate', () => {
+  const c = client()
+  c.train(1)
+  const b = c.battle,
+    g = b.session.game
+  b.escort(2)
+  b.deploy(1)
+  b.tick(19000, performance.now())
+  expect(g.training!.people.every(p => p.rescueGate === 2)).toBe(true)
+  expect(g.training?.home).toBe(5)
+  expect(g.end).toBeNull()
+  expect(render(c)).not.toContain('id="drillResult"')
+  b.tick(20000, performance.now())
+  expect(g.training?.home).toBe(8)
+  c['draw'](performance.now(), null!, { battle() {} } as unknown as Scene)
+  const report = render(c).split('id="drillResult"')[1]
+  expect(report).toContain('선발 5명')
+  expect(report).toContain('동측 3명')
+  expect(report).not.toContain('동측 8명')
+  c.front()
+})
+
+test('dismissal has just one warning in the radio and keeps the cancellation visible', () => {
+  const c = client()
+  c.train(3)
+  c.battle.reinforce()
+  const message = render(c).split('aria-label="현장 무전"')[1].split('</aside>')[0]
+  expect(message.match(/경질/g)?.length).toBe(1)
+  expect(message).toContain('100')
+  c.battle.cancelPointer()
+  expect(render(c)).not.toContain('id="cancelCall"')
+  c.front()
+})
+
+test('an arrow key moves focus from the volume button to the new briefing before Enter', () => {
+  const c = client()
+  let focus = 'mute'
+  const ownerDocument = {
+    getElementById: (id: string) => ({
+      focus: () => {
+        focus = id
+      }
+    })
+  }
+  const key = (code: string) =>
+    c['keyboard']({
+      code,
+      preventDefault() {},
+      target: { closest: () => ({ id: focus, ownerDocument }), ownerDocument }
+    } as unknown as KeyboardEvent)
+  key('ArrowRight')
+  expect(focus).toBe('course1')
+  key('Enter')
+  expect(c.battle.session.game.training?.lesson).toBe(1)
+  c.front()
+})

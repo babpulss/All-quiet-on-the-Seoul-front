@@ -1,11 +1,12 @@
 import { clock, mmss, summary, firstReport } from './outcome'
-import { areas, endTick, type Game, type Squad, type Signal } from './world'
+import { areas, endTick, type Game, type Squad } from './world'
 import type { Session } from './controller'
 import type { Focus } from './scene'
 import { activeWave, incoming, driving, braced } from './clash'
-import { voice, speaker, report } from './story'
+import { report } from './story'
+import type { RadioEvent } from './drill-radio'
 import { voiceForRadio } from './sound'
-import { trainingView,type TrainingView } from './training-view'
+import { supportStatus, trainingView, type TrainingView } from './training-view'
 import { selected } from './selection'
 import { sameValues } from './view'
 
@@ -17,11 +18,7 @@ export function squadStatus(s: Squad, g: Game) {
   if (s.blocked) return '진입 막힘'
   if (g.tick === 0 && s.site === 1 && !g.zones[1].held) return sector + '지원 요청'
   if (s.rest)
-    return s.members.filter(p => p.cell < 120 * 21).length < 40
-      ? '복귀 중'
-      : s.org < 100
-        ? '재정비 중'
-        : '재투입 가능'
+    return s.members.filter(p => p.cell < 120 * 21).length < 40 ? '복귀 중' : s.org < 100 ? '재정비 중' : '재투입 가능'
   if (s.rally) return sector + '방패 결속'
   if (s.advance) return sector + '일제 반격'
   if (s.moving && s.arrived < 38 && (!s.contact || (s.site >= 0 && s.contactSite !== s.site)))
@@ -32,8 +29,7 @@ export function squadStatus(s: Squad, g: Game) {
     return site + (activeWave(g, g.fronts[s.contactSite]) ? '압박' : '대치')
   }
   if (s.ready > g.tick) return sector + '전개 중'
-  if (s.site >= 0)
-    return sector + (g.squads.some(a => a.site === s.site && a.assigned < s.assigned) ? '지원' : '경계')
+  if (s.site >= 0) return sector + (g.squads.some(a => a.site === s.site && a.assigned < s.assigned) ? '지원' : '경계')
   return s.id === 3 ? '대기' : '경계'
 }
 function queue(c: Session, i: number) {
@@ -61,6 +57,7 @@ function squadCard(c: Session, s: Squad) {
     name: name(id),
     org,
     status,
+    support: supportStatus(c.game, id),
     label: pending ? pending + ' 예약' : status,
     push: s.advance > 0,
     title: id + 1 + '소대 · ' + name(id) + ' · 조직력 ' + org + ' · ' + status
@@ -123,7 +120,10 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
     running = phase === 'run',
     t = g.tick
   const q = queue(c, f.selected)
-  const team = selected(f).map(i=>i+1).join('·') + '소대'
+  const team =
+    selected(f)
+      .map(i => i + 1)
+      .join('·') + '소대'
   const s = g.squads[f.selected]
   const ready = s.rest && s.org >= 80
   const urgent = s.org < 40 && !s.rest
@@ -141,7 +141,7 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
   return {
     phase,
     speed: c.speed,
-    drill: trainingView(c,f,previous?.drill),
+    drill: trainingView(c, f, previous?.drill),
     selection: f.selected,
     group: f.group,
     flow: f.flow,
@@ -164,7 +164,7 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
     home: g.turned ? '귀가 ' + g.homes + ' / 12명' : '',
     state: plan ? '첫 명령 대기' : running ? '' : c.notice ? '자동 정지' : '일시정지',
     restActive: c.pending[f.selected].move?.kind === 'rest' || s.rest,
-    canUndo: c.escortPlan!==null || selected(f).some(i=>!!c.pending[i].move),
+    canUndo: c.escortPlan !== null || selected(f).some(i => !!c.pending[i].move),
     busActive: f.busMode || c.busPlan >= 0,
     busMode: f.busMode,
     busUsed: g.bus.used,
@@ -202,9 +202,8 @@ export function operationReport(g: Game, result = summary(g), first = firstRepor
   }
 }
 
-export function radioText(e: Signal) {
-  const name = voiceForRadio(e)?.line
-  if (!name) return e.message
-  const intro = e.code === 'fatigue' ? '현장' : speaker(name)
-  return intro + '  /  ' + voice[name].words
+export function radioText(e: RadioEvent) {
+  const cue = voiceForRadio(e)
+  if (!cue) return e.message
+  return cue.actor + '  /  ' + cue.clip.words
 }

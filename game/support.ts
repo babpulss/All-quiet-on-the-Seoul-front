@@ -115,7 +115,7 @@ export function fieldSupport(g: Game, site: number) {
   return n / 36
 }
 
-function onScene(g: Game, id: number) {
+export function onScene(g: Game, id: number) {
   const s = g.squads[id]
   return (
     g.zones[1].held &&

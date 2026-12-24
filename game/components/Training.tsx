@@ -1,113 +1,6 @@
 import type { Campaign } from '../campaign'
-import type { Battle } from '../battle'
 import { lessons, type Lesson } from '../training'
 import { mmss } from '../outcome'
-import { useView } from './useView'
-
-export function Courses({ client, ready }: { client: Campaign; ready: boolean }) {
-  return (
-    <nav className="courses" aria-label="지휘 훈련">
-      <div className="courseLabel">
-        지휘 훈련 <i /> <span>세종로 사거리</span>
-      </div>
-      {lessons.map((lesson, i) => (
-        <button id={'course' + i} key={lesson.name} disabled={!ready} onClick={() => client.train(i as Lesson)}>
-          <b>0{i + 1}</b>
-          <strong>{lesson.name}</strong>
-          <span>{lesson.skill}</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15m-6-6 6 6-6 6" />
-          </svg>
-        </button>
-      ))}
-      <div className="courseShortcut">
-        <kbd>Enter</kbd> 첫 훈련 바로 지휘
-      </div>
-    </nav>
-  )
-}
-
-export function TrainingOrders({ battle }: { battle: Battle }) {
-  const h = useView(battle.hud)
-  const t = h.drill
-  if (!t) return null
-  const paused = h.phase === 'pause'
-  return (
-    <>
-      {t.id === 3 && (
-        <aside className="coverage hud" aria-label="가상 보도">
-          <b>
-            현장 속보 <span>가상 보도</span>
-          </b>
-          <strong>
-            {t.evidence === 'published' ? '세종로 중앙, 구조대 진입 확인' : '중앙 고립 대원, 구조 여부 미확인'}
-          </strong>
-          <span>
-            {t.evidence === 'published'
-              ? '현장 기록 공개  ·  주목도 −25'
-              : t.evidence === 'ready'
-                ? '구조 영상 확보  ·  P 공개'
-                : t.evidence === 'recording'
-                  ? '현장 채증 중  ·  ' + (t.recorded / 10).toFixed(1) + '초'
-                  : '필요한 자료  ·  중앙 구조 영상'}
-          </span>
-          {t.evidence === 'recording' && <i style={{ width: (t.recorded / 80) * 100 + '%' }} />}
-        </aside>
-      )}
-      <section id="orders" className="hud" aria-label="훈련 명령">
-        <div className="instruction" role="status">
-          {t.hint}
-        </div>
-        <div className="actions">
-          {t.canEscort &&
-            ([0, 2] as const).map((site) =>
-              t.id === 0 && site === 2 ? null : (
-                <button
-                  key={site}
-                  id={'escort' + site}
-                  aria-pressed={(t.plan ?? t.exit) === site}
-                  onClick={() => battle.escort(site)}
-                >
-                  <kbd>{site === 0 ? 'Z' : 'X'}</kbd>
-                  {site === 0 ? '서측 호송' : '동측 호송'}
-                  {t.plan === site ? ' 예약' : ''}
-                </button>
-              )
-            )}
-          {t.id >= 2 && (
-            <button
-              id="reinforce"
-              className={t.attention >= 84 ? 'risky' : ''}
-              onClick={() => battle.reinforce()}
-              title={t.denied || t.cost}
-              disabled={paused || !!t.denied}
-            >
-              <kbd>Q</kbd>
-              {t.call}
-              {!t.denied && !t.confirm && <small>{t.cost}</small>}
-            </button>
-          )}
-          {t.id === 3 &&
-            t.evidence !== 'published' &&
-            (t.evidence === 'ready' ? (
-              <button id="publish" disabled={paused} onClick={() => battle.publish()}>
-                <kbd>P</kbd>기록 공개 <small>주목도 −25</small>
-              </button>
-            ) : (
-              <button
-                id="captureEvidence"
-                disabled={paused || t.evidence === 'recording'}
-                onClick={() => battle.record()}
-              >
-                <kbd>E</kbd>
-                {t.evidence === 'recording' ? '채증 ' + (t.recorded / 10).toFixed(1) + ' / 8초' : '중앙 채증'}
-              </button>
-            ))}
-        </div>
-      </section>
-    </>
-  )
-}
 
 export function Debrief({ client }: { client: Campaign }) {
   const g = client.battle.session.game,
@@ -132,44 +25,67 @@ export function Debrief({ client }: { client: Campaign }) {
             ? '주목도 100에 도달했다. 중앙에서 채증한 기록을 공개한 뒤 증원하라.'
             : '주목도 100에 도달했다. 다음 증원 비용을 확인하고 예비 소대를 먼저 활용하라.'
           : '고립 분대의 결속이 무너졌다. 끊긴 길목에 소대를 먼저 투입하라.'
+  const previous = lessons[t.lesson].home
+  const arrivals = t.people.filter(p => p.state === 'gone')
+  const west = arrivals.filter(p => p.rescueGate === 0).length
+  const east = arrivals.filter(p => p.rescueGate === 2).length
+  const route = [previous && '선발 ' + previous + '명', west && '서측 ' + west + '명', east && '동측 ' + east + '명']
+    .filter(Boolean)
+    .join('  ·  ')
+
   return (
     <section className="debrief" aria-labelledby="drillResult">
       <article>
-        <div className="date">
-          <i />
-          훈련 0{t.lesson + 1} <em />
-          {lessons[t.lesson].name}
-        </div>
+        <header>
+          <b>구조 보고</b> 훈련 0{t.lesson + 1} <i /> {lessons[t.lesson].name}
+        </header>
         <h2 id="drillResult" className={success ? '' : 'lost'}>
           {title}
         </h2>
         <p>{note}</p>
-        <div className="stats">
-          <span>
-            복귀{' '}
-            <b>
+        <dl className="stats">
+          <div>
+            <dt>복귀 인원</dt>
+            <dd>
               {t.home} / {t.total}명
-            </b>
-          </span>
-          <span>
-            소요 <b>{mmss(Math.floor(g.tick / 10))}</b>
-          </span>
+            </dd>
+          </div>
+          <div>
+            <dt>소요 시간</dt>
+            <dd>{mmss(Math.floor(g.tick / 10))}</dd>
+          </div>
           {t.lesson >= 2 && (
-            <span>
-              주목도 <b>{t.attention}</b>
-            </span>
+            <div>
+              <dt>주목도</dt>
+              <dd>{t.attention}</dd>
+            </div>
           )}
+        </dl>
+        <div className="arrivals">
+          <span>복귀 경로</span>
+          <b>{route || '복귀 인원 없음'}</b>
         </div>
         <footer>
           {success && next && (
-            <button className="primary" autoFocus onClick={() => client.train((t.lesson + 1) as Lesson)}>
+            <button
+              className="primary"
+              autoFocus
+              onClick={() => {
+                client.selectLesson((t.lesson + 1) as Lesson)
+                client.front()
+              }}
+            >
               다음 훈련 · {next.name} →
             </button>
           )}
           <button className={success ? '' : 'primary'} autoFocus={!success} onClick={() => client.retry()}>
             다시 훈련
           </button>
-          <button className={success && !next ? 'primary' : ''} onClick={() => client.front()}>
+          <button
+            className={success && !next ? 'primary' : ''}
+            autoFocus={success && !next}
+            onClick={() => client.front()}
+          >
             훈련 목록
           </button>
         </footer>

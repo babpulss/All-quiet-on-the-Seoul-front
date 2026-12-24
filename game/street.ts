@@ -1,6 +1,7 @@
 import {StreetLight} from './night'
 import {brush,fill,line,label,surface,type Paint} from './ground'
-import {X,Y} from './projection'
+import {X,camera,project,crossing} from './projection'
+import {floor} from './city'
 import {areas,clamp,col,row,W,type Agent,type Game,type Shot} from './world'
 import {activeWave,incoming} from './clash'
 
@@ -54,6 +55,30 @@ export class Street {
     const l=this.lights
     c.save()
     c.globalCompositeOperation='screen'
+    if(g?.training){
+      for(const [i,x] of [15,29,46,70,86,101].entries()) {
+        const p=project(x,1.2,4),q=project(x,10)
+        const kind=i%2?'red':'blue'
+        const flash=quiet?.38:l.beacon(c,p.x,p.y,t*.1,kind,i*2.1)
+        l.point(c,p.x,p.y,310,173,.57*flash,kind)
+        l.point(c,q.x,q.y,143,246,.3*flash,kind)
+      }
+      for(const [i,a] of areas.entries()){
+        const f=g.fronts[i],hot=incoming(g,f)||activeWave(g,f),p=project(a.x,32)
+        l.point(c,p.x,p.y,506,210,f.brace>g.tick||f.rush>g.tick?.49:.19,'blue')
+        l.point(c,p.x+56*f.edge,p.y+85,329,232,hot?.44:.17,'gold')
+        const held=g.zones[i].held
+        if(selected===i)floor(c,a.x-crossing.half,crossing.start,crossing.half*2,crossing.end-crossing.start,'#ffc76037')
+        for(const side of [-1,1])for(const end of [crossing.start,crossing.end]){
+          const x=a.x+side*crossing.half,q=project(x,end)
+          floor(c,x,end,-side*1.9,.22,held?'#85e9d1':'#ff7542')
+          floor(c,x,end,.17,end===crossing.start?1.7:-1.7,held?'#85e9d1':'#ff7542')
+          l.point(c,q.x,q.y,65,37,.66,held?'blue':'red')
+        }
+      }
+      c.restore()
+      return
+    }
     for(const [i,[x,y]] of [[672,204],[886,176],[1198,196],[1458,170]].entries()){
       const kind=i%2?'red':'blue'
       const r=quiet?.36:l.beacon(c,x,y,t*.1,kind,i*2.7)
@@ -120,8 +145,9 @@ export class Street {
     for(const [x,y,delay] of [[540,563,23],[1698,473,71],[93,379,21],[1346,521,134],[697,618,111],[1890,380,57]]){
       l.flash(c,x,y,Math.max(0,1-((t+delay)%185)*.39)**2)
     }
+    const view=camera(g)
     for(const f of g?.fronts??[]){
-      const x=X(areas[f.id].x),age=shot.tick-f.hit
+      const age=shot.tick-f.hit
       if(age<0||age>14)continue
       const blue=f.rush>shot.tick
       let y=0,n=0
@@ -130,10 +156,11 @@ export class Street {
         if(Math.abs(px+.5-areas[f.id].x)>9||py<22)continue
         if(g!.people[g!.occ[a.cell+W]]?.state==='north'){y+=py;n++}
       }
-      const contact=Y(n?y/n:areas[f.id].y)
-      l.point(c,x+f.edge*36,contact-12,380,96,.57*(1-age/14)**2,blue?'blue':'gold')
+      const rowY=n?y/n:areas[f.id].y,contact=view(areas[f.id].x,rowY)
+      l.point(c,contact.x+f.edge*36,contact.y-12,380,96,.57*(1-age/14)**2,blue?'blue':'gold')
       for(let j=0;j<9;j++){
-        bits(c,l,x+(j-4)*30,contact+Math.cos(j)*4,age-Math.abs(j-4)*.81,1)
+        const p=view(areas[f.id].x+(j-4)*1.875,rowY)
+        bits(c,l,p.x,p.y+Math.cos(j)*4,age-Math.abs(j-4)*.81,p.scale)
       }
     }
     c.restore()

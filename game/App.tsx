@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import { isFilm, type Campaign } from './campaign'
 import { useView } from './components/useView'
-import { Debrief, TrainingOrders } from './components/Training'
+import { Debrief } from './components/Training'
+import { FieldHeader, Platoons, Radio } from './components/FieldCommand'
 import { Title } from './components/Title'
 import { Battlefield, Advisory } from './components/Battlefield'
 import { CommandBar, Header } from './components/CommandBar'
@@ -27,18 +28,18 @@ export function App({ client }: { client: Campaign }) {
       <section
         id="theatre"
         hidden={!tactical && !film && !debrief}
-        className={tactical || debrief ? training ? 'tactical training' : 'tactical' : ''}
+        className={debrief ? 'tactical reporting' : tactical ? (training ? 'tactical training' : 'tactical') : ''}
         data-film={film ? screen : undefined}
       >
-        {tactical && <Header client={client} />}
+        {tactical && (training ? <FieldHeader client={client} /> : <Header client={client} />)}
+        {tactical && training && <Platoons client={client} />}
         <div id="frame">
           <Battlefield field={field} battle={client.battle} active={tactical} />
-          {tactical && <Advisory battle={client.battle} />}
-          {tactical && training && <TrainingOrders battle={client.battle} />}
+          {tactical && (training ? <Radio battle={client.battle} /> : <Advisory battle={client.battle} />)}
           {debrief && <Debrief client={client} />}
           {film && <Briefing client={client} />}
         </div>
-        {tactical && <CommandBar client={client} />}
+        {tactical && !training && <CommandBar client={client} />}
       </section>
       {screen === 'log' && client.film.sheet && <Results client={client} {...client.film.sheet} />}
       {panel && <Dialog client={client} panel={panel} />}

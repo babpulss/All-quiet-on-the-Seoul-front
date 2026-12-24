@@ -2,7 +2,7 @@
 
 2026년 12월 23~24일, Apple M1 Pro · macOS 27.3 · Bun 1.4.5. 브라우저 검사는 Ego Lite에서 실제 키보드와 포인터 입력으로 진행했어.
 
-[웹 버전](https://all-quiet-on-the-seoul-front.pages.dev/) · [조감 화면](field.png) · [종료 2초 전](counter.png) · [게임 실행법](../../README.md)
+[조감 화면](field.png) · [종료 2초 전](counter.png) · [현재 지휘 훈련](../../README.md)
 
 ## Cloudflare Pages 공개 검증
 

@@ -4,6 +4,7 @@ import { Sound } from './sound'
 import { pointer } from './pointer'
 import { Campaign } from './campaign'
 import { rank } from './world'
+import { project } from './projection'
 
 test('both rows of numbers select the same platoons and modifiers do not steal browser shortcuts', () => {
   const c = new Campaign({})
@@ -90,8 +91,8 @@ test('cancelling a box started at the edge of a site does not dispatch a patrol'
       button: 0,
       pointerType: 'mouse',
       pointerId: 1,
-      clientX: 1045,
-      clientY: 320,
+      clientX: project(68, 33).x,
+      clientY: project(68, 33).y,
       isPrimary: true,
       preventDefault() {}
     } as unknown as Parameters<typeof pointer>[1])

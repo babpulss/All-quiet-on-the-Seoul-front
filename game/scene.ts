@@ -1,7 +1,8 @@
 import {Sprites} from '../art/units/sprites'
 import {lookup,type Motion} from '../art/units/catalog'
 import {landscape,chart,fill,line,label,surface,type Paint} from './ground'
-import {X,Y} from './projection'
+import {X,Y,camera,project} from './projection'
+import {coach,nightStreet} from './city'
 import {broadcast,areas,clamp,col,row,position,turnTick,type Game,type Shot,type Bus,type Agent} from './world'
 import {routes,overlay,type Focus} from './markers'
 import {Street} from './street'
@@ -9,7 +10,7 @@ import {Backdrop} from './backdrop'
 import {briefTime} from './story'
 import type {Session} from './controller'
 
-type Row={person:Agent,x:number,y:number}
+type Row={person:Agent,x:number,y:number,scale:number,standing:boolean}
 export type {Focus} from './markers'
 export type Pictures=Record<string,HTMLImageElement>
 function arrow(c:Paint,x:number,y:number,x1:number,y1:number,color:string,w=3,dashed=true){
@@ -73,6 +74,7 @@ function mapSymbols(c:Paint,time:number){
 }
 export class Scene{
   private bg:HTMLCanvasElement
+  private city?:HTMLCanvasElement
   private paper=chart()
   private street=new Street()
   private backdrop=new Backdrop()
@@ -112,42 +114,63 @@ export class Scene{
     }
     c.restore()
   }
-  private vehicle(c:Paint,b:Bus,tick:number){
+  private vehicle(c:Paint,b:Bus,tick:number,drill:boolean){
     const f=clamp((tick-b.moved)/2,0,1)
-    const x=X(b.ox+(b.x-b.ox)*f),y=Y(b.oy+(b.y-b.oy)*f)
+    const u=b.ox+(b.x-b.ox)*f,v=b.oy+(b.y-b.oy)*f
+    if(drill)return coach(c,u,v,b.ox!==b.x,true)
+    const x=X(u),y=Y(v)
     const status=!b.used?'idle':b.stopped||b.waiting?'act':'move'
     this.sprites.draw(c,'bus',status,b.ox!==b.x?6:4,tick*100,x,y,1.1)
   }
   private people(c:Paint,shot:Shot,ambient:number,quiet:boolean,focus?:Focus,live?:Game){
     const crowd:Row[]=[],time=shot.tick
+    const view=camera(live),drill=!!live?.training
     for(const p of shot.people){
       if(p.state==='gone')continue
       const spot=position(p,time)
-      crowd.push({person:p,x:X(spot.x),y:Y(spot.y)})
+      const pos=view(spot.x,spot.y)
+      if(pos.x< -90||pos.x>2010||pos.y>1110)continue
+      const sector=spot.x<41?0:spot.x<79?1:2
+      const standing=Math.abs(spot.x-areas[sector].x)<9.375&&spot.y>=21&&spot.y<=44
+      crowd.push({person:p,...pos,standing})
     }
     crowd.sort((a,b)=>a.y-b.y||a.x-b.x)
-    this.sprites.draw(c,'broadcast',time>2090&&time<turnTick?'act':'idle',6,ambient*100,X(broadcast.x),Y(broadcast.y),.87)
-    if(focus&&live)for(const {x,y,person:p} of crowd){
+    const van=view(broadcast.x,broadcast.y)
+    const bus=view(shot.bus.x,shot.bus.y)
+    const broadcastVan=()=>this.sprites.draw(c,'broadcast',time>2090&&time<turnTick?'act':'idle',drill?5:6,ambient*100,van.x,van.y,.87*van.scale)
+    let vanDrawn=!drill
+    if(vanDrawn)broadcastVan()
+    if(drill){
+      c.beginPath()
+      for(const {x,y,scale} of crowd){
+        c.moveTo(x-6,y);c.lineTo(x+6,y);c.lineTo(x-8*scale,y+17*scale);c.lineTo(x-21*scale,y+14*scale)
+      }
+      c.fillStyle='#06091880';c.fill()
+    }
+    if(focus&&live&&!drill)for(const {x,y,person:p} of crowd){
       if(focus.group?!focus.group.includes(p.team):p.team!==focus.selected)continue
       c.beginPath();c.ellipse(x,y,10,4,0,0,Math.PI*2)
       c.fillStyle='#ffd875a6';c.fill()
       fill(c,x-3,y+3,6,2,'#ffdf81')
     }
+    const selected=focus?.group??[focus?.selected]
     let last=false
     const flags:Row[]=[]
     for(const item of crowd){
       const {x,y,person:p}=item
-      if(!last&&y>Y(shot.bus.y+4)){
-        this.vehicle(c,shot.bus,time);last=true
+      if(!vanDrawn&&y>van.y+14){
+        broadcastVan();vanDrawn=true
+      }
+      if(!last&&y>bus.y+36*bus.scale){
+        this.vehicle(c,shot.bus,time,drill);last=true
       }
       const inMotion=p.due>time,guard=p.team>=0||p.state==='rescue'||p.state==='relief',s=p.team>=0?live?.squads[p.team]:null
       const role=p.role
-      const scale=guard?.79:.696+(p.offset%9)*.008
+      const scale=(guard?.79:.696+(p.offset%9)*.008)*item.scale
       const advance=p.lastAdvance>=0?time-p.lastAdvance:Infinity
       const sector=col(p.cell)<41?0:col(p.cell)<79?1:2
       const f=live?.fronts[sector]
-      const inLine=Math.abs(x-X(areas[sector].x))<150&&y>=Y(21)&&y<=Y(44)
-      const ready=f&&inLine&&(f.contact>=4||time===0&&sector===1)
+      const ready=f&&item.standing&&(f.contact>=4||time===0&&sector===1)
       let face=p.face
       let clip:Motion=inMotion?'move':'idle'
       let ms=ambient*100+p.offset*59
@@ -173,7 +196,7 @@ export class Scene{
           const drive=forward?1:-1
           frame=clamp(Math.round(7+drive*4*Math.sin(Math.min(1,advance/5)*Math.PI)),3,11)
         }else if(s?.rally){
-          const delay=Math.abs(x-X(areas[sector].x))*.023
+          const delay=Math.abs(x-view(areas[sector].x,32).x)*.023
           frame=clamp(Math.round((13+time-s.rally-delay)*.68),1,7)
         }else if(press)frame=9+Math.round(2*Math.sin((ambient+p.offset)*.5))
         else frame=clamp(Math.round(4.5+1.5*Math.sin(ambient*.29+p.offset)),2,6)
@@ -182,31 +205,39 @@ export class Scene{
       }else if(p.state==='north'&&!inMotion&&['lead','chant','march'].includes(role)&&Math.floor(ms/2600)%3===0)clip='act'
       else if(!inMotion&&role==='candle'&&Math.floor(ms/2300)%9===0)clip='act'
       const px=x+(guard?0:((p.offset%7)-3)*.87),py=y+(guard?0:((p.offset%5)-2)*1.3)
+      if(drill){
+        face=(face+7)%8
+        if(guard&&p.team>=0&&selected.includes(p.team)){
+          c.beginPath();c.ellipse(px,py,11*item.scale,5*item.scale,-.2,0,Math.PI*2)
+          c.strokeStyle='#ffda7cee';c.lineWidth=2;c.stroke()
+        }
+      }
       this.sprites.draw(c,role,clip,face,ms,px,py,scale,{frame,variant:p.offset%6})
       if(role==='candle'&&p.offset%3!==1)this.street.candle(c,px+Math.sin(face*Math.PI/4-.43)*6,py-2,ambient,p.offset)
       if(!quiet&&advance<10)this.street.foot(c,p,time,px,py)
       if((p.state==='north'||p.state==='wait')&&role==='march')flags.push(item)
-      if(p.injured&&time-p.holdUntil<70&&p.holdUntil>0)this.sprites.draw(c,'medic','act',5,time*100,x+13,y+4,.77)
+      if(p.injured&&time-p.holdUntil<70&&p.holdUntil>0)this.sprites.draw(c,'medic','act',5,time*100,x+13,y+4,.77*item.scale)
       if(focus?.flow&&p.state==='return'&&p.turnAt<=time){
         c.beginPath();c.strokeStyle='#ffefb7';c.lineWidth=3
         c.moveTo(x-5,y-50);c.lineTo(x,y-45);c.lineTo(x+5,y-50);c.stroke()
       }
     }
-    if(!last)this.vehicle(c,shot.bus,time)
+    if(!vanDrawn)broadcastVan()
+    if(!last)this.vehicle(c,shot.bus,time,drill)
     const occupied:Row[]=[]
     for(const flag of flags){
       if(occupied.some(p=>Math.abs(p.x-flag.x)<100&&Math.abs(p.y-flag.y)<55))continue
-      if(flag.y<Y(37))continue
+      if(row(flag.person.cell)<37)continue
       this.street.flag(c,flag.person,flag.x,flag.y,ambient)
       occupied.push(flag)
     }
   }
   private field(c:Paint,shot:Shot,ambient:number,quiet:boolean,focus?:Focus,game?:Game){
     c.imageSmoothingEnabled=false
-    c.drawImage(this.bg,0,0)
+    c.drawImage(game?.training?(this.city??=nightStreet()):this.bg,0,0)
     this.street.road(c,ambient,quiet,game,focus?.hoverArea)
     this.people(c,shot,ambient,quiet,focus,game)
-    this.backdrop.draw(c,this.sprites,ambient)
+    this.backdrop.draw(c,this.sprites,ambient,game?.training?project:undefined)
     this.street.weather(c,shot,ambient,quiet,game)
   }
   battle(session:Session,focus:Focus,now:number,quiet:boolean){

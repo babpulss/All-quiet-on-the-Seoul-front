@@ -6,10 +6,11 @@ import { createSession, clearPlan, issue, issueGroup, update, pause, play } from
 import type { Command, Move } from './sim'
 import { groupLine, selected } from './selection'
 import type { Focus } from './scene'
-import { hudSnapshot } from './hud'
+import { hudSnapshot, radioText } from './hud'
 import { ViewStore } from './view'
 import { captureOwner } from './lifetime'
 import { FieldEvents } from './field-events'
+import { distress } from './drill-radio'
 
 export class Battle {
   session = createSession()
@@ -106,10 +107,12 @@ export class Battle {
     const { session, sound } = this
     this.resetPointer()
     if (session.phase === 'plan') {
-      sound.preload(['steps', 'stage', 'rally', 'bus', 'orders', 'impact', 'wave'])
+      const effects = ['steps', 'rally', 'bus', 'impact', 'wave']
+      if (!session.game.training) effects.push('stage', 'orders')
+      sound.preload(effects)
       sound.effect('rally', 0.18, 1.15, 11.5, true)
       sound.effect('steps', soundscape.steps, 0, 6.9, true)
-      this.ordered = session.pending.some((q) => !!q.move)
+      this.ordered = session.pending.some(q => !!q.move)
     }
     this.toast = ''
     sound.suspend(false)
@@ -122,6 +125,7 @@ export class Battle {
     const { session, sound } = this
     const g = session.game,
       prior = g.tick
+    if (g.training && session.phase === 'plan') this.field.dispatch(session, sound)
     if (session.phase === 'run') {
       update(session, dt)
       if (g.tick !== prior) {
@@ -186,7 +190,7 @@ export class Battle {
 
   deploy(area: number) {
     if (this.focus.busMode) return this.toastFor('점선 안이나 정차 위치를 눌러')
-    this.groupOrder(selected(this.focus).map((squad) => ({ kind: 'support', squad, area })))
+    this.groupOrder(selected(this.focus).map(squad => ({ kind: 'support', squad, area })))
   }
 
   place(line: Line) {
@@ -194,7 +198,7 @@ export class Battle {
   }
 
   rest() {
-    this.groupOrder(selected(this.focus).map((squad) => ({ kind: 'rest', squad })))
+    this.groupOrder(selected(this.focus).map(squad => ({ kind: 'rest', squad })))
   }
 
   private groupOrder(moves: Move[]) {
@@ -207,16 +211,9 @@ export class Battle {
       this.ordered = true
       const first = moves[0]
       const action =
-        first.kind === 'support'
-          ? areas[first.area].name + ' 지원'
-          : first.kind === 'place'
-            ? '대열 변경'
-            : '후방 복귀'
+        first.kind === 'support' ? areas[first.area].name + ' 지원' : first.kind === 'place' ? '대열 변경' : '후방 복귀'
       this.toastFor(
-        moves.map((m) => m.squad + 1).join('·') +
-          '소대  ·  ' +
-          action +
-          (this.session.phase === 'pause' ? ' 예약' : '')
+        moves.map(m => m.squad + 1).join('·') + '소대  ·  ' + action + (this.session.phase === 'pause' ? ' 예약' : '')
       )
     })
   }
@@ -312,7 +309,7 @@ export class Battle {
       this.session.escortPlan = null
       for (const squad of squads) clearPlan(this.session, squad)
       this.resetPointer()
-      this.toastFor(squads.map((i) => i + 1).join('·') + '소대 예약 취소', 1300)
+      this.toastFor(squads.map(i => i + 1).join('·') + '소대 예약 취소', 1300)
     })
   }
   leave() {
@@ -333,20 +330,19 @@ export class Battle {
       note = '4소대 선택 후 B를 눌러 중앙 지원'
     if (this.session.notice === 'turn') note = '노란 옷 일행 귀가  ·  양옆 출구로 가는 길 확인'
     if (this.session.notice === 'loss') {
-      const e = g.events.find((e) => e.code === 'loss')!
+      const e = g.events.find(e => e.code === 'loss')!
       note = e.message + '  ·  소대와 지원 거점 선택 후 재개'
     }
     if (g.training) note = ''
     if (now >= this.toastUntil) this.toast = ''
     if (this.toast) note = this.toast
     else if (this.focus.busMode) note = ''
-    const radio = this.focus.busMode
-      ? ''
-      : g.training && this.session.phase === 'plan'
-        ? g.training.lesson === 1
-          ? '본부, 후미에 세 명 남았습니다.'
-          : '본부, 중앙에 네 명 고립됐습니다.'
-        : this.field.caption(this.sound.clock())
+    const radio =
+      this.focus.busMode && !g.training
+        ? ''
+        : g.training && this.session.phase === 'plan'
+          ? radioText(distress(g.training.lesson))
+          : this.field.caption(this.sound.clock())
     const last = this.messages.snapshot()
     if (last.notice !== note || last.radio !== radio) this.messages.publish({ notice: note, radio })
   }

@@ -1,4 +1,5 @@
-import { voice, signals } from './story'
+import { voice, signals, speaker, type Voice } from './story'
+import { dispatchCall, type RadioEvent } from './drill-radio'
 import { areas, broadcast, clamp, endTick, turnTick, type Exchange, type Signal } from './world'
 import type { Files } from '../art/units/sprites'
 import * as Effect from 'effect/Effect'
@@ -16,7 +17,8 @@ function spokenLine(e: Signal) {
   if (e.code === 'loss') return ['west', 'lostB', 'east'][i]
   return signals[e.code]
 }
-export function voiceForRadio(e: Signal) {
+export function voiceForRadio(e: RadioEvent) {
+  if (e.drill) return dispatchCall(e)
   const line = spokenLine(e)
   if (!line) return null
   const priority = ['turn', 'minute', 'reply', 'call'].includes(e.code)
@@ -26,7 +28,7 @@ export function voiceForRadio(e: Signal) {
       : ['start', 'crowded', 'approach'].includes(e.code)
         ? 2
         : 1
-  return { line, priority }
+  return { line, priority, clip: voice[line], actor: e.code === 'fatigue' ? '현장' : speaker(line) }
 }
 const effectsOnly = new Set(['counter', 'impact', 'yield', 'relief', 'music', 'wave', 'lull'])
 // A subtitle and its spoken line share the same airtime. A report of
@@ -34,8 +36,9 @@ const effectsOnly = new Set(['counter', 'impact', 'yield', 'relief', 'music', 'w
 export class Radio {
   private until = 0
   private level = 0
+  private speaking = false
   private last = new Map<string, number>()
-  accept(e: Signal, now: number, speed = 1) {
+  accept(e: RadioEvent, now: number, speed = 1) {
     if (effectsOnly.has(e.code)) return false
     const cue = voiceForRadio(e)
     const priority =
@@ -45,21 +48,25 @@ export class Radio {
         : ['loss', 'secure', 'retreat', 'injury', 'facility', 'firstHome', 'allHome'].includes(e.code)
           ? 3
           : 1)
-    if (now < this.until && (priority < 4 || priority <= this.level)) return false
-    if (cue && priority < 4) {
+    // A text-only status can yield to a spoken objective at either speed.
+    const replacesText = e.drill && cue && !this.speaking && priority > this.level
+    if (!replacesText && now < this.until && (priority < 4 || priority <= this.level)) return false
+    if (cue && !e.drill && priority < 4) {
       // Leave the last bar of the song, the dialogue and handover clear.
-      const end = e.tick + (voice[cue.line].length + 0.1) * 10 * speed
+      const end = e.tick + (cue.clip.length + 0.1) * 10 * speed
       if ((e.tick < turnTick && end >= 2100) || (e.tick < 3100 && end >= 3100) || end >= endTick) return false
     }
     if (cue && now - (this.last.get(cue.line) ?? -Infinity) < (e.code === 'brace' ? 17000 : 9500)) return false
     if (cue) this.last.set(cue.line, now)
     this.level = priority
-    this.until = now + (cue ? voice[cue.line].length * 1000 + 40 : 1300)
+    this.speaking = !!cue
+    this.until = now + (cue ? cue.clip.length * 1000 + 40 : 1300)
     return true
   }
   clear() {
     this.until = 0
     this.level = 0
+    this.speaking = false
     this.last.clear()
   }
 }
@@ -118,7 +125,7 @@ export class Sound {
       this.bed = this.context.createGain()
       this.bed.connect(this.master)
     }
-    if (!this.hold) void this.context.resume().catch(() => { })
+    if (!this.hold) void this.context.resume().catch(() => {})
   }
 
   prepare(names: string[]): Effect.Effect<void> {
@@ -151,13 +158,12 @@ export class Sound {
   }
   mute(value: boolean) {
     this.muted = value
-    if (this.master && this.context)
-      this.master.gain.setTargetAtTime(value ? 0 : 0.85, this.context.currentTime, 0.016)
+    if (this.master && this.context) this.master.gain.setTargetAtTime(value ? 0 : 0.85, this.context.currentTime, 0.016)
   }
   suspend(value: boolean) {
     this.hold = value
     if (!this.context) return
-    void (value ? this.context.suspend() : this.context.resume()).catch(() => { })
+    void (value ? this.context.suspend() : this.context.resume()).catch(() => {})
   }
   reset() {
     this.scene.close()
@@ -177,7 +183,7 @@ export class Sound {
     this.bank = undefined
     this.speech = undefined
     this.leads.clear()
-    void this.context?.close().catch(() => { })
+    void this.context?.close().catch(() => {})
     this.context = undefined
     this.bed = this.master = undefined
     this.scene = this.withOwner(() => new AudioScene())
@@ -257,13 +263,16 @@ export class Sound {
   }
 
   say(key: string, priority = 1, rate = 1) {
-    const line = voice[key]
+    this.speak(voice[key], priority, rate)
+  }
+
+  private speak(line: Voice, priority: number, rate = 1) {
     if (!this.spoken || !line || !this.context || (this.speech && priority < this.speech.priority())) return
     this.stopVoice()
     this.effect(line.file, 1, line.start, line.length, false, priority, rate)
   }
 
-  radio(e: Signal, announce: boolean) {
+  radio(e: RadioEvent, announce: boolean) {
     if (e.code === 'busDrive') this.effect('bus', 0.38)
     if (e.code === 'wave') this.effect('rally', 0.21, 5, 7.7)
     if (e.code === 'music') this.effect('stage', soundscape.music, 0, 8, false, 0, 1, soundscape)
@@ -294,6 +303,6 @@ export class Sound {
     const cue = voiceForRadio(e)
     if (!cue || (this.speech && cue.priority < this.speech.priority())) return
     this.effect('squelch', 0.25, 0.5, 0.47)
-    this.say(cue.line, cue.priority)
+    this.speak(cue.clip, cue.priority)
   }
 }

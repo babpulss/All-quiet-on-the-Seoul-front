@@ -6,7 +6,6 @@ import { useView } from './useView'
 export function Header({ client }: { client: Campaign }) {
   const { battle } = client
   const h = useView(battle.hud)
-  const t = h.drill
   return (
     <header id="top" className="hud">
       <button
@@ -21,26 +20,20 @@ export function Header({ client }: { client: Campaign }) {
         </svg>
       </button>
       <div className="watch">
-        <time id="now">{t ? '훈련 0' + (t.id + 1) : h.now}</time>
-        <b>{t ? t.name : '세종로 사거리'}</b>
+        <time id="now">{h.now}</time>
+        <b>세종로 사거리</b>
       </div>
       <div id="objective">
-        <b id="remain" className={(t ? t.cohesion < 35 : h.warn) ? 'warn' : ''}>
-          {t ? t.home + '/' + t.total : h.remain}
+        <b id="remain" className={h.warn ? 'warn' : ''}>
+          {h.remain}
         </b>
         <div>
-          <strong id="objectiveTitle">{t ? '복귀 인원 · 결속 ' + t.cohesion : '21시까지 두 곳 확보'}</strong>
+          <strong id="objectiveTitle">21시까지 두 곳 확보</strong>
           <span id="risk" className={h.losing ? 'warn' : ''}>
-            {t ? t.objective : h.risk}
+            {h.risk}
           </span>
         </div>
       </div>
-      {t && t.id >= 2 && (
-        <div className={'attention' + (t.attention >= 80 ? ' danger' : '')}>
-          <b>주목도 {t.attention}</b>
-          <span>{t.level}</span>
-        </div>
-      )}
       <div id="pace">
         <button id="speed" title="배속 변경" aria-pressed={h.speed === 2} onClick={() => battle.speed()}>
           {h.speed}×
@@ -62,17 +55,10 @@ export function CommandBar({ client }: { client: Campaign }) {
   return (
     <footer id="desk" className="hud">
       <div className="strip">
-        <span id="tip">
-          {h.drill?.support ||
-            (h.drill?.id === 1 && h.phase === 'plan'
-              ? 'Shift + 숫자  복수 선택　·　우클릭  이동　·　드래그  대열 배치'
-              : h.hint)}
-        </span>
-        {!h.drill && (
-          <button id="repeat" hidden={!plan} onClick={() => client.repeat()}>
-            브리핑 다시 보기
-          </button>
-        )}
+        <span id="tip">{h.hint}</span>
+        <button id="repeat" hidden={!plan} onClick={() => client.repeat()}>
+          브리핑 다시 보기
+        </button>
         <button data-panel="roster" onClick={() => client.open('roster')}>
           부대 현황
         </button>

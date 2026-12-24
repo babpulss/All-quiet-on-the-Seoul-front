@@ -54,10 +54,11 @@ test('Cloudflare ZIP contains one root page and the exact offline game media',as
   const root=join(output,'cloudflare')
   expect(index).toBe(await readFile(join(root,'index.html'),'utf8'))
   const listing=await Promise.all(paths.map(async path=>({path,size:(await stat(join(root,path))).size})))
-  expect(verifyWebBuild(index,listing)).toBe(58)
+  expect(verifyWebBuild(index,listing)).toBe(59)
   const manifest=(html:string)=>JSON.parse(html.split('id="assets">')[1].split('</script>')[0]) as Record<string,string>
   const offline=await readFile(join(import.meta.dir,'../Seoul-Front-Pilot.html'),'utf8')
   const inline=manifest(offline),web=manifest(index)
+  expect(web.dispatch).toMatch(/^assets\/dispatch-[0-9a-f]+\.mp3$/)
   expect(Object.keys(web).sort()).toEqual(Object.keys(inline).sort())
   await Promise.all(Object.entries(web).map(async ([key,path])=>{
     const bytes=await readFile(join(root,path))

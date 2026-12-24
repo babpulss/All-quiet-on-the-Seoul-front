@@ -1,5 +1,5 @@
 import {fill,label,line,type Paint} from './ground'
-import {X,Y,centerOf,markers,markerBand} from './projection'
+import {Y,centerOf,markers,markerBand,camera,project} from './projection'
 import {shelter} from './rescue'
 import {position,clamp,areas,gaps,facilities,point,rank,restLine,validLine,type Game,type Line} from './world'
 import {groupLine,selected as selectedIds} from './selection'
@@ -29,7 +29,14 @@ function target(c:Paint,g:Game,l:Line){
   const occupied=rank(l).some(k=>g.occ[k]>=216)
   const color=!valid?'#f07051':occupied?'#eda64a':amber
   const dx=Math.cos(l.angle)*l.width/2,dy=Math.sin(l.angle)*l.width/2
-  const ax=X(l.x-dx),ay=Y(l.y+.5-dy),bx=X(l.x+dx),by=Y(l.y+.5+dy)
+  const view=camera(g)
+  const {x:ax,y:ay}=view(l.x-dx,l.y+.5-dy),{x:bx,y:by}=view(l.x+dx,l.y+.5+dy)
+  if(g.training)for(const k of rank(l)){
+    if(k<0)continue
+    const q=point(k),p=view(q.x,q.y)
+    c.beginPath();c.ellipse(p.x,p.y,5*p.scale,3*p.scale,-.2,0,Math.PI*2)
+    c.fillStyle=color+'b0';c.fill()
+  }
   line(c,ax,ay,bx,by,'#0b0d19',7)
   line(c,ax,ay,bx,by,color,3)
   for(let j=0;j<=l.width;j+=2){
@@ -37,7 +44,11 @@ function target(c:Paint,g:Game,l:Line){
     const x=ax+(bx-ax)*r,y=ay+(by-ay)*r
     line(c,x,y,x+9*Math.sin(l.angle),y-6*Math.cos(l.angle),color,4)
   }
-  if(!valid||occupied)token(c,X(l.x),Y(l.y)-41,!valid?'배치 불가':'혼잡',color)
+  const center=view(l.x,l.y)
+  if(!valid||occupied){
+    const y=g.training&&center.y<318?center.y+46:center.y-41
+    token(c,clamp(center.x,80,1840),y,!valid?'배치 불가':'혼잡',color)
+  }
 }
 function route(c:Paint,x:number,y:number,endX:number,endY:number,time:number,color=amber){
   const dx=endX-x,dy=endY-y
@@ -58,21 +69,21 @@ function destination(g:Game,m:Move){
   return m.kind==='rest'?restLine(m.squad):m.line
 }
 export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
-  const g=session.game
+  const g=session.game,view=camera(g)
   if(f.flow)for(const front of g.fronts){
     const advance=front.rush>tick
     if(!advance&&!incoming(g,front))continue
-    const x=X(areas[front.id].x+(advance?0:front.edge*5)),dir=advance?1:-1
+    const u=areas[front.id].x+(advance?0:front.edge*5),dir=advance?1:-1
     const shift=(time*.06)%1
-    const y=Y(advance?45:59)
     c.save()
     for(let j=0;j<3;j++){
       const d=j+shift
-      const tip=y+dir*d*18
+      const {x,y:tip}=view(u,(advance?45:59)+dir*d*2)
       c.globalAlpha=.7*Math.sin(d/4*Math.PI)
       for(const side of [-1,1]){
-        line(c,x+side*25,tip-dir*12,x,tip,'#221824',8)
-        line(c,x+side*25,tip-dir*12,x,tip,advance?'#96fff7':'#ffd192',4)
+        const wing=view(u+side*1.56,(advance?45:59)+dir*(d*2-1.35))
+        line(c,wing.x,wing.y,x,tip,'#221824',8)
+        line(c,wing.x,wing.y,x,tip,advance?'#96fff7':'#ffd192',4)
       }
     }
     c.restore()
@@ -84,33 +95,34 @@ export function routes(c:Paint,session:Session,f:Focus,tick:number,time:number){
     if(!q&&!hover&&!pending&&(!s.moving||s.arrived>36||s.advance||s.rally))continue
     const l=pending??(hover?supportLine(g,f.hoverArea,i):q?destination(g,q):s.line)
     const from=centerOf(g,i,tick)
-    route(c,X(from.x),Y(from.y),X(l.x),Y(l.y),time,selected?amber:'#adf3fbab')
-    if(pending||q?.kind==='place')target(c,g,l)
-    else if(q)token(c,X(l.x),Y(l.y),String(i+1)+' 예약',amber)
+    const a=view(from.x,from.y),b=view(l.x,l.y)
+    route(c,a.x,a.y,b.x,b.y,time,selected?amber:'#adf3fbab')
+    if(pending||q?.kind==='place'||(g.training&&hover))target(c,g,l)
+    else if(q)token(c,b.x,b.y,String(i+1)+' 예약',amber)
   }
 }
-function rescueMarkers(c:Paint,g:Game,tick:number){
+function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
   const t=g.training!
-  const people=t.people.filter(p=>p.state!=='gone').map(p=>({...position(p,tick),side:p.rescueGate??t.exit}))
+  const people=t.people.filter(p=>p.state!=='gone').map(p=>{
+    const pos=position(p,tick)
+    return {...project(pos.x,pos.y),worldX:pos.x,side:p.rescueGate??plan??t.exit}
+  })
   if(!people.length)return
   const first=people[0]
   for(const side of [0,2] as const){
     if(t.lesson===0&&side===2)continue
-    const aim=shelter(side),x=X(aim.x),y=Y(aim.y)
-    const color=g.zones[side].held?mint:orange
+    const aim=shelter(side),{x,y}=project(aim.x,aim.y)
+    const color=plan===side?amber:g.zones[side].held?mint:orange
     const lead=people.find(p=>p.side===side)
     if(lead){
       const ux=side===0?1:-1
-      route(c,X(lead.x),Y(lead.y),x+ux*26,y,tick,color)
+      route(c,lead.x,lead.y,x+ux*26,y,tick,color)
     }
-    fill(c,x-24,y-20,48,40,'#07131bed')
-    fill(c,x-15,y-5,30,10,color); fill(c,x-5,y-15,10,30,color)
-    token(c,x,y+46,side===0?'서측 구호소':'동측 구호소',color)
   }
   const hot=t.blocked!==null
   const tint=hot?orange:mint
   for(const a of people){
-    const x=X(a.x),y=Y(a.y)
+    const {x,y}=a
     c.beginPath();c.ellipse(x,y,15,7,0,0,Math.PI*2)
     c.strokeStyle='#121827';c.lineWidth=6;c.stroke()
     c.strokeStyle=tint;c.lineWidth=3;c.stroke()
@@ -119,63 +131,68 @@ function rescueMarkers(c:Paint,g:Game,tick:number){
       line(c,x+sign*8,y-58,x,y-50,tint,4)
     }
   }
-  const tail=t.exit===null?first:people.reduce((a,b)=>t.exit===0?a.x>b.x?a:b:a.x<b.x?a:b)
-  const tx=clamp(X(tail.x),138,1782),ty=Y(tail.y)+74
-  line(c,tx,ty-16,X(tail.x),Y(tail.y)+10,'#111827',5)
-  line(c,tx,ty-16,X(tail.x),Y(tail.y)+10,tint,2)
+  const tail=t.exit===null?first:people.reduce((a,b)=>t.exit===0?a.worldX>b.worldX?a:b:a.worldX<b.worldX?a:b)
+  const tx=clamp(tail.x,360,1590),ty=tail.y+85
+  line(c,tx,ty-16,tail.x,tail.y+10,'#111827',5)
+  line(c,tx,ty-16,tail.x,tail.y+10,tint,2)
   token(c,tx,ty,(hot?'고립':t.exit===null?'구조 대기':'호송 중')+' '+people.length+'명',tint)
 
   for(const s of t.support)if(s&&!s.returning&&s.people.length){
     for(const p of s.people){
       if(p.state==='gone')continue
-      const a=position(p,tick)
-      fill(c,X(a.x)-4,Y(a.y)+3,8,4,'#87c9ff')
+      const a=position(p,tick),pos=project(a.x,a.y)
+      fill(c,pos.x-4,pos.y+3,8,4,'#87c9ff')
     }
   }
 }
 export function overlay(c:Paint,session:Session,f:Focus,tick:number){
-  const g=session.game
+  const g=session.game,view=camera(g)
   if(f.box){
     const {start:a,end:b}=f.box
     c.save()
     c.fillStyle='#85f4df22';c.strokeStyle=mint;c.lineWidth=2
-    c.fillRect(X(a.x),Y(a.y),X(b.x)-X(a.x),Y(b.y)-Y(a.y))
-    c.strokeRect(X(a.x),Y(a.y),X(b.x)-X(a.x),Y(b.y)-Y(a.y))
+    c.fillRect(a.x,a.y,b.x-a.x,b.y-a.y)
+    c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)
     c.restore()
   }
   const marks=markers(g,tick,f.band)
   for(const s of g.squads){
     const m=marks[s.id],p=centerOf(g,s.id,tick),active=selectedIds(f).includes(s.id)
-    const tx=X(p.x),ty=Y(p.y)-36
+    const foot=view(p.x,p.y),tx=foot.x,ty=foot.y-36*foot.scale
     const start=m.y+(m.y<ty?18:-18)
     line(c,m.x,start,tx,ty,'#0a1422bf',4)
     line(c,m.x,start,tx,ty,active?amber:'#b2f4f0a6',2)
     badge(c,m.x,m.y,s.id,active,s.org)
   }
-  if(g.training)rescueMarkers(c,g,tick)
+  if(g.training)rescueMarkers(c,g,tick,session.escortPlan)
   for(const [slot,x] of gaps.entries()){
     const selected=g.bus.slot===slot||session.busPlan===slot
     if(!f.busMode&&!selected||g.bus.stopped)continue
     const color=selected||slot===f.hoverGap?amber:'#eef4e8'
-    c.strokeStyle=color;c.lineWidth=3;c.setLineDash([10,5]);c.strokeRect(X(x-2),Y(27),64,90);c.setLineDash([])
-    if(selected||slot===f.hoverGap)fill(c,X(x-2),Y(27),64,90,color+'46')
-    token(c,X(x),Y(24.5),session.busPlan===slot?'예약':g.bus.slot===slot?'진입':'버스 '+(slot+1),color)
+    c.beginPath()
+    for(const p of [view(x-2,27),view(x+2,27),view(x+2,37),view(x-2,37)])c.lineTo(p.x,p.y)
+    c.closePath()
+    c.strokeStyle=color;c.lineWidth=3;c.setLineDash([10,5]);c.stroke();c.setLineDash([])
+    if(selected||slot===f.hoverGap){c.fillStyle=color+'46';c.fill()}
+    const tag=view(x,24.5)
+    token(c,tag.x,tag.y,session.busPlan===slot?'예약':g.bus.slot===slot?'진입':'버스 '+(slot+1),color)
   }
   if(g.turned&&g.homes<12){
     token(c,82,Y(58),'◀ 서쪽 출구',amber);token(c,1838,Y(58),'동쪽 출구 ▶',amber)
   }
   for(const [i,a] of facilities.entries()){
     if(g.wear[i]<40&&!g.broken[i])continue
-    token(c,X(a.x),Y(a.y)-54,g.broken[i]?'파손':'밀집',orange)
+    const p=view(a.x,a.y)
+    token(c,p.x,p.y-54,g.broken[i]?'파손':'밀집',orange)
   }
   for(const cell of g.crowding){
-    const p=point(cell)
-    line(c,X(p.x)-6,Y(p.y)+3,X(p.x)+6,Y(p.y)-4,orange,3)
+    const a=point(cell),p=view(a.x,a.y)
+    line(c,p.x-6,p.y+3,p.x+6,p.y-4,orange,3)
   }
   if(f.flow)for(const [i,z] of g.zones.entries()){
     if(!z.progress)continue
-    const x=X(areas[i].x)
-    fill(c,x-68,Y(41),136,5,'#0a1324cc')
-    fill(c,x-68,Y(41),136*z.progress/30,5,z.held?orange:mint)
+    const {x,y}=view(areas[i].x,41)
+    fill(c,x-68,y,136,5,'#0a1324cc')
+    fill(c,x-68,y,136*z.progress/30,5,z.held?orange:mint)
   }
 }

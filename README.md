@@ -1,12 +1,16 @@
 # 서울 전선 이상 없다
 
-**지휘 훈련 · 세종로 사거리**
+**[지휘 훈련 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 세종로 사거리 · PC 브라우저
+
+![4소대가 중앙으로 이동하는 세종로 사거리](docs/play/training-field.png)
 
 [기획서](docs/superpowers/specs/2026-12-24-rescue-rts-design.md) · [제작 순서](docs/superpowers/plans/2026-12-24-tutorials.md) · [실행 검증](docs/play/training.md)
 
 ## 첫 플레이
 
-저장소에서 [빌드](#다시-빌드하기)한 뒤 `Seoul-Front-Pilot.html`을 PC 브라우저로 열어. 타이틀에서 원하는 훈련을 고르거나 **Enter**로 첫 훈련을 시작할 수 있어. 첫 명령을 내릴 때까지 전장은 멈춰 있어.
+[게임](https://all-quiet-on-the-seoul-front.pages.dev/)을 열고 과목을 클릭하거나 `←` · `→`로 골라. [현장 브리핑](docs/play/training-briefing.png)을 읽고 **Enter**나 **바로 지휘**로 시작해. 첫 명령을 내릴 때까지 전장은 멈춰 있어.
+
+2.5D 조감에서 대원이나 소대 번호를 누르고 횡단보도를 우클릭해. 해당 거점에 도착한 대원부터 자동으로 교전해. 왼쪽 소대 목록으로 이동 상태를 확인하고, 길이 열리면 현장의 구호소를 눌러 호송해.
 
 | 훈련 | 시작 상황 | 배울 조작 |
 | --- | --- | --- |
@@ -15,7 +19,7 @@
 | 03 증원 요청 | 주목도 60 | `2 → Q`로 지원을 요청해. 실제 합류와 거점 확보를 확인하고 호송해. |
 | 04 현장의 기록 | 주목도 92 | 중앙을 되찾고 현장 소대로 `E`를 눌러 8초간 채증해. `P`로 공개하면 주목도가 67로 내려가. |
 
-마지막 대원이 구호소에 도착하면 바로 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. 결과 화면에서 같은 훈련을 다시 하거나 다음 훈련으로 넘어갈 수 있어.
+마지막 대원이 구호소에 도착하면 바로 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. [구조 보고](docs/play/training-report.png)에서 귀환 경로를 확인하고 재시도하거나 다음 브리핑을 열 수 있어.
 
 ## 지휘
 
@@ -24,17 +28,18 @@
 | 숫자열·숫자패드 `1~4` | 소대 선택. 화면의 대원이나 소대 카드도 클릭할 수 있어. |
 | `Shift` + 번호 또는 클릭, 왼쪽 드래그 | 선택을 더하거나 빼고 여러 소대를 한꺼번에 선택해. |
 | `A` · `B` · `C` | 서측 계단 · 중앙 횡단보도 · 동측 출구로 지원해. |
-| 우클릭 · 오른쪽 드래그 | 도로에 직접 배치하거나 대열의 폭과 방향을 정해. |
+| 우클릭 · 오른쪽 드래그 | 횡단보도에서 우클릭하면 거점 지원, 빈 도로에서 우클릭하면 이동해. 오른쪽 버튼을 누른 채 끌어 대열의 폭과 방향을 정해. |
 | `Z` · `X` | 서측 · 동측 호송. 첫 훈련에서는 서측만 쓸 수 있어. |
 | `Q` | 선택한 소대에 12명 증원. 주목도 +16. 호출 후 60부터 출발 대기 4초, 80부터 10초, 100이면 경질돼. |
-| `E` · `P` | 중앙 현장 채증 · 기록 공개. 채증 중 자리를 옮기면 중단돼. |
+| `E` · `P` | 중앙 현장의 채증 버튼 · 우측 하단 속보의 기록 공개 버튼. 채증 중 자리를 옮기면 중단돼. |
 | `R` · `F` | 후방 복귀 · 공용 버스 정차 위치 선택 |
 | `Space` · `Backspace` | 정지·재개 · 선택한 소대 명령과 호송 예약 취소 |
 | `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
 
 ## 버전 구분
 
-`main`의 개발 대상은 네 가지 지휘 훈련이야. 이전 시간제 방어 작전은 로컬 브랜치 `archive/seoul-front-before-tutorials`의 `769b059`에 보관했어. [기존 공개 링크](https://all-quiet-on-the-seoul-front.pages.dev/)와 [공개판 검증 내역](docs/play/verification.md#cloudflare-pages-공개-검증)은 이전 버전이야.
+- [지휘 훈련](https://all-quiet-on-the-seoul-front.pages.dev/)은 `main`에서 개발해. [네 가지 훈련 검증 내역](docs/play/training.md)과 [GitHub 배포 기록(JSON)](https://api.github.com/repos/babpulss/All-quiet-on-the-Seoul-front/deployments?environment=production)에서 진행 상황을 확인할 수 있어.
+- 이전 시간제 방어 작전 ‘잠들지 않는 서울’은 [`769b059`](https://github.com/babpulss/All-quiet-on-the-Seoul-front/tree/769b059)에 보관했어. [이전 작전 검증 내역](docs/play/verification.md#cloudflare-pages-공개-검증)
 
 ## Cloudflare Pages
 
@@ -52,7 +57,7 @@ uv run --no-project python -m http.server 5173 --bind 127.0.0.1 --directory outp
 
 ## 다시 빌드하기
 
-Git에서 처음 받은 경우 저장소 루트에서 아래 순서대로 실행해. Bun과 zip, unzip을 사용해. 생성한 HTML과 배포 ZIP은 로컬에 있어.
+Git에서 처음 받은 경우 저장소 루트에서 아래 순서대로 실행해. Bun과 zip, unzip을 사용해. 오프라인에서 플레이하려면 빌드 후 저장소 루트의 `Seoul-Front-Pilot.html`을 PC 브라우저로 열어.
 
 ```sh
 cd art/units
@@ -65,7 +70,7 @@ bun run typecheck
 bun run build
 cd ..
 bun test
-bun test game/{selection,training,support-drill}.test.ts game/training-ui.test.tsx
+bun test game/{selection,training,support-drill,camera,drill-radio}.test.ts game/training-ui.test.tsx
 ```
 
 - `game/`에서 `bun run build`를 실행하면 React, Effect와 게임 코드를 오프라인 HTML과 Cloudflare Pages용 폴더 및 ZIP으로 묶어. 루트에서 `bun game/distribute.ts`를 실행해도 같아.

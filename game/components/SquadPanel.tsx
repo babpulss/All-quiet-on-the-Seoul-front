@@ -5,11 +5,13 @@ import type { Team } from '../hud'
 const SquadCard = memo(function SquadCard({
   client,
   team,
-  selected
+  selected,
+  suggested
 }: {
   client: Campaign
   team: Team
   selected: boolean
+  suggested: boolean
 }) {
   const portrait = useRef<HTMLCanvasElement>(null)
   const { id, org, push, label, title, name } = team
@@ -27,6 +29,7 @@ const SquadCard = memo(function SquadCard({
       id={'team' + id}
       aria-pressed={selected}
       title={title}
+      data-prompt={suggested || undefined}
       onClick={e => client.battle.pick(id, e.shiftKey)}
       className={[org < 40 && 'low', push && 'push'].filter(Boolean).join(' ')}
     >
@@ -36,6 +39,7 @@ const SquadCard = memo(function SquadCard({
       </b>
       <span>{org}</span>
       <small>{label}</small>
+      {team.support && <em>{team.support}</em>}
       <i>
         <u style={{ width: org + '%' }} />
       </i>
@@ -47,17 +51,25 @@ export const SquadPanel = memo(function SquadPanel({
   client,
   teams,
   selection,
-  group
+  group,
+  target
 }: {
   client: Campaign
   teams: Team[]
   selection: number
   group?: number[]
+  target?: string
 }) {
   return (
     <nav id="teams" aria-label="소대">
       {teams.map(team => (
-        <SquadCard key={team.id} client={client} team={team} selected={group ? group.includes(team.id) : selection === team.id} />
+        <SquadCard
+          key={team.id}
+          client={client}
+          team={team}
+          suggested={target === 'team' + team.id}
+          selected={group ? group.includes(team.id) : selection === team.id}
+        />
       ))}
     </nav>
   )

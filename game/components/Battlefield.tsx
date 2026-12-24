@@ -2,8 +2,9 @@ import { memo, useLayoutEffect, useRef, type Ref, type PointerEvent } from 'reac
 import type { Battle } from '../battle'
 import type { Site } from '../hud'
 import { areas } from '../world'
-import { sitePosition, markerBand } from '../projection'
+import { sitePosition, markerBand, pin } from '../projection'
 import { pointer } from '../pointer'
+import { FieldOrders } from './FieldOrders'
 import { useView } from './useView'
 
 type TargetProps = { battle: Battle; site: Site; selected: string; help: boolean; marker?: Ref<HTMLButtonElement> }
@@ -11,7 +12,7 @@ type TargetProps = { battle: Battle; site: Site; selected: string; help: boolean
 const Target = memo(function Target({ battle, site, selected, help, marker }: TargetProps) {
   const i = site.id,
     area = areas[i],
-    p = sitePosition(i)
+    p = battle.session.game.training ? pin(i) : sitePosition(i)
   const hover = (id: number) => {
     battle.focus.hoverArea = id
     battle.dirty = true
@@ -64,7 +65,7 @@ export function Sites({ battle }: { battle: Battle }) {
           battle={battle}
           selected={(group ?? [selection]).map((id) => id + 1).join('·')}
           marker={s.id === 1 ? control : undefined}
-          help={phase === 'plan' && (drill?.id === 1 ? s.id === 0 : s.id === 1 && selection === 3)}
+          help={drill ? drill.target === 'area' + s.id : phase === 'plan' && s.id === 1 && selection === 3}
         />
       ))}
     </nav>
@@ -129,6 +130,12 @@ export function Battlefield({
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={point}
         onPointerMove={point}
+        onPointerLeave={() => {
+          if (!battle.drag && battle.focus.hoverArea >= 0) {
+            battle.focus.hoverArea = -1
+            battle.dirty = true
+          }
+        }}
         onPointerUp={point}
         onPointerCancel={() => battle.cancelPointer()}
         onLostPointerCapture={(e) => {
@@ -136,6 +143,7 @@ export function Battlefield({
         }}
       />
       {active && <Sites battle={battle} />}
+      {active && <FieldOrders battle={battle} />}
     </div>
   )
 }

@@ -7,6 +7,8 @@ export type ExitSite = 0 | 2
 export const lessons = [
   {
     name: '끊긴 무전',
+    photo: 'memory',
+    situation: '중앙 횡단보도에서 마지막 무전이 끊겼다.',
     skill: '소대 지휘 · 구조',
     objective: '고립된 4명을 서측으로 호송하라',
     count: 4,
@@ -15,6 +17,8 @@ export const lessons = [
   },
   {
     name: '뒤처진 세 명',
+    photo: 'history',
+    situation: '다섯 명은 도착했다. 서측 계단에서 후미가 막혔다.',
     skill: '재배치 · 우회',
     objective: '남은 3명의 복귀로를 열어라',
     count: 8,
@@ -23,6 +27,8 @@ export const lessons = [
   },
   {
     name: '증원 요청',
+    photo: 'cover',
+    situation: '중앙이 밀린다. 증원을 부르면 언론의 주목도가 오른다.',
     skill: '병력 투입 · 주목도',
     objective: '지원 분대를 합류시켜 4명을 구하라',
     count: 4,
@@ -31,6 +37,8 @@ export const lessons = [
   },
   {
     name: '현장의 기록',
+    photo: 'tv',
+    situation: '언론이 구조 여부를 묻고 있다. 지금 증원하면 경질된다.',
     skill: '수복 · 채증 · 보도',
     objective: '중앙의 구조 기록을 공개하고 전원 구하라',
     count: 4,
