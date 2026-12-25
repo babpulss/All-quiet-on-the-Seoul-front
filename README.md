@@ -112,5 +112,6 @@ bun test game/{selection,training,support-drill,camera,drill-radio}.test.ts game
 
 - [훈련 설정](game/training.ts)에서 시작 위치와 목표를 골라. [접촉](game/contact.ts), [원형 보호와 호송](game/protection.ts), [개별 사건](game/incident.ts), [증원·채증](game/support.ts)은 `world.ts`, `routing.ts`, `clash.ts`, `sim.ts`와 같은 격자에서 0.1초마다 계산해. `controller.ts`가 정지와 배속을 담당해.
 - `game/scene.ts`, `street.ts`, `backdrop.ts`, `markers.ts`에서 픽셀 전장과 명령을 그려. [유닛 제작 코드](art/units/)에서 12종의 기본 3동작과 4종의 충돌 자세를 8방향, 12프레임으로 생성해. 빌드하면 `Seoul-Front-Units.html` 도감과 시트 40장 및 기준점을 담은 `output/units/Seoul-Front-Sprites.zip`이 생겨. 살수차는 도감에만 나와.
-- `game/story.ts`, `film.ts`, `sound.ts`에 장면, 한국어 자막, 무전과 기사 출처를 정리했어. 도입부는 당시 보도를 참고해 사진과 중계 화면을 재구성했어. 여섯 배역의 목소리는 합성 음성이고 작전, 인물, 다음 날 신문은 창작이야.
+- `game/story.ts`, `film.ts`, `sound.ts`에 장면, 한국어 자막, 무전과 기사 출처를 정리했어. 도입부는 당시 보도를 참고해 사진과 중계 화면을 재구성했어. 작전과 인물, 다음 날 신문은 창작이야.
+- 한국어 대사 62개는 Qwen3-TTS로 만든 일곱 배역의 목소리를 사용해. [현장 무전](game/drill-radio.ts)과 [도입·브리핑·작전 대사](game/story.ts)는 녹음에 맞춰 자막이 바뀌어. 기존 구령은 유지했어. [음성 검증 내역](docs/play/operation.md#한국어-음성)
 - [교전 설계](docs/superpowers/specs/2026-12-23-crossing-design.md) · [단편 기획과 자료 목록](docs/superpowers/specs/2026-12-23-seoul-front-pilot-design.md) · [두 진영 편성](docs/superpowers/specs/2026-12-23-seoul-front-units-design.md) · [실제 집회 결과를 다룬 6월 11일 MBC 뉴스데스크](https://imnews.imbc.com/replay/2008/nwdesk/article/2176084_30609.html)

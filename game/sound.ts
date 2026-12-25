@@ -30,21 +30,6 @@ export function voiceForRadio(e: RadioEvent) {
         : 1
   return { line, priority, clip: voice[line], actor: e.code === 'fatigue' ? '현장' : speaker(line) }
 }
-const fieldCues = new Set([
-  'protect',
-  'partial',
-  'covered',
-  'published',
-  'altercation',
-  'intervene',
-  'handover',
-  'mediate',
-  'resolved',
-  'incidentPressure',
-  'rescued',
-  'exposed',
-  'collapseRisk'
-])
 const effectsOnly = new Set(['counter', 'impact', 'yield', 'relief', 'music', 'wave', 'lull'])
 // A subtitle and its spoken line share the same airtime. A report of
 // equal priority waits for the next opening instead of cutting a word.
@@ -53,7 +38,10 @@ export class Radio {
   private level = 0
   private speaking = false
   private last = new Map<string, number>()
-  accept(e: RadioEvent, now: number, speed = 1) {
+  busy(now: number) {
+    return this.speaking && now < this.until
+  }
+  accept(e: RadioEvent, now: number, speed = 1, timed = !e.drill) {
     if (effectsOnly.has(e.code)) return false
     const cue = voiceForRadio(e)
     const priority =
@@ -66,7 +54,7 @@ export class Radio {
     // A text-only status can yield to a spoken objective at either speed.
     const replacesText = e.drill && cue && !this.speaking && priority > this.level
     if (!replacesText && now < this.until && (priority < 4 || priority <= this.level)) return false
-    if (cue && !e.drill && priority < 4) {
+    if (cue && timed && priority < 4) {
       // Leave the last bar of the song, the dialogue and handover clear.
       const end = e.tick + (cue.clip.length + 0.1) * 10 * speed
       if ((e.tick < turnTick && end >= 2100) || (e.tick < 3100 && end >= 3100) || end >= endTick) return false
@@ -314,14 +302,10 @@ export class Sound {
         }
       }
     }
-    if (fieldCues.has(e.code)) {
-      this.effect('squelch', announce ? 0.25 : 0.13, 0.5, 0.31)
-      return
-    }
     if (!announce) return
     const cue = voiceForRadio(e)
     if (!cue || (this.speech && cue.priority < this.speech.priority())) return
-    this.effect('squelch', 0.25, 0.5, 0.47)
+    this.effect('squelch', 0.25, 0.5, e.drill ? 0.31 : 0.47)
     this.speak(cue.clip, cue.priority)
   }
 }

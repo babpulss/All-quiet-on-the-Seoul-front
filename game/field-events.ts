@@ -5,16 +5,36 @@ import { Lifetime } from './lifetime'
 import { journalEntry } from './outcome'
 import { Reports } from './reports'
 import { Radio, voiceForRadio, type Sound } from './sound'
-import { dispatchCall, distress, type RadioEvent } from './drill-radio'
+import { dispatchCall, distress, type RadioEvent, type Topic } from './drill-radio'
 import type { Session } from './controller'
-import type { Signal } from './world'
+import type { Game, Signal } from './world'
 
 type Transmission = { event: RadioEvent; announce: boolean; now: number }
+
+const radioOrder: Topic[] = ['danger', 'incident', 'evidence', 'escort', 'support']
+// At 2× speed the longest dispatch (3.49 s) occupies just over 70 ticks.
+const maxWaitTicks = 80
+
+function stillCurrent(g: Game, e: Signal) {
+  const t = g.training
+  if (!t || g.end || g.tick - e.tick > maxWaitTicks) return false
+  switch (e.code) {
+    case 'collapseRisk': return g.lost > 0
+    case 'exposed': return t.cohesion < 35 && !t.guard?.formed
+    case 'protect': return !!t.guard && !t.guard.formed
+    case 'partial': return !!t.guard && !t.guard.formed && t.safe.length === 3
+    case 'covered': return !!t.guard?.formed
+    case 'incidentPressure': return t.incident?.phase === 'open' && t.incident.denseTicks >= 30
+    case 'interrupted': return t.evidence === 'open'
+    default: return true
+  }
+}
 
 export class FieldEvents {
   private readonly scope = new Lifetime()
   private readonly reports = new Reports()
   private readonly channel = new Radio()
+  private readonly waiting = new Map<Topic, RadioEvent>()
   private readonly bus = this.scope.runSync(Effect.acquireRelease(PubSub.bounded<Transmission>(1), PubSub.shutdown))
   private readonly audio = this.scope.runSync(PubSub.subscribe(this.bus))
   private readonly captions = this.scope.runSync(PubSub.subscribe(this.bus))
@@ -46,14 +66,20 @@ export class FieldEvents {
 
   dispatch(session: Session, sound: Sound) {
     const g = session.game
-    const send = (signal: Signal) => {
+    const broadcast = (event: RadioEvent) => {
       if (this.closed) return
-      const drill = g.training && (!g.training.operation || !!dispatchCall(signal))
-      const event = drill ? { ...signal, drill: true } : signal
       const now = sound.clock()
-      const announce = this.channel.accept(event, now, session.speed)
+      const announce = this.channel.accept(event, now, session.speed, !g.training || g.training.operation)
       const audio = this.scope.runSync(Effect.andThen(PubSub.publish(this.bus, { event, announce, now }), this.consume))
       sound.radio(audio.event, audio.announce)
+    }
+    const send = (signal: Signal) => {
+      if (!g.training) return broadcast(signal)
+      const call = dispatchCall(signal)
+      if (g.training.operation && !call) return broadcast(signal)
+      const event = { ...signal, drill: true }
+      if (!call?.topic) return broadcast(event)
+      this.waiting.set(call.topic, event)
     }
     if (g.training && !this.checkedIn) {
       this.checkedIn = true
@@ -72,12 +98,25 @@ export class FieldEvents {
       if (e.code === 'approach') this.reports.post(e, send)
       else send(e)
     }
+    // Acknowledgements survive busy airtime. Do not replay an earlier stage
+    // of a rescue or incident, or talk over the next timed story exchange.
+    if (!this.closed && this.waiting.size && !this.channel.busy(sound.clock())) {
+      for (const topic of radioOrder) {
+        const event = this.waiting.get(topic)
+        if (!event) continue
+        this.waiting.delete(topic)
+        if (!stillCurrent(g, event)) continue
+        broadcast({ ...event, tick: g.tick })
+        if (this.closed || this.channel.busy(sound.clock())) break
+      }
+    }
     if (!this.closed) this.reports.advance(g.tick)
   }
 
   close() {
     if (this.closed) return
     this.closed = true
+    this.waiting.clear()
     this.reports.close()
     this.scope.close()
   }
