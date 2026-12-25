@@ -80,7 +80,7 @@ export const signals:Record<string,string>={
 export type Cue={at:number,to:number,art:string,voice:string,date:string,title:string,credit:string}
 const cue=(at:number,to:number,art:string,voice:string,date:string,title:string,credit:string):Cue=>({at,to,art,voice,date,title,credit})
 export const prologue=[
-  cue(0,5.5,'memory','open','','','가상 회고  ·  화면 재구성'),
+  cue(0,5.5,'memory','open','','','가상 회고  ·  AI 재구성'),
   cue(5.5,15.5,'cups','may2','2008. 05. 02.','청계광장에 켜진 첫 촛불','MBC 뉴스투데이 5.3  ·  화면 재구성'),
   cue(15.5,23.5,'avenue','may29','2008. 05. 29.','광장에서 거리로','MBC 뉴스데스크 5.29  ·  화면 재구성'),
   cue(23.5,31.5,'water','june1','2008. 06. 01.','새벽까지 이어진 대치','MBC 뉴스데스크 6.1  ·  화면 재구성'),

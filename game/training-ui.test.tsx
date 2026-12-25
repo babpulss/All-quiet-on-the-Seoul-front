@@ -63,6 +63,13 @@ test('the four drills are directly reachable and do not send new players to the 
   expect(html).toContain('현장의 기록')
   expect(html).not.toContain('캠페인 시작')
 })
+test('the simulated photograph in the first briefing is visibly credited as AI', () => {
+  const c = client()
+  c.selectLesson(0)
+  expect(render(c)).toContain('AI 재구성')
+  c.selectLesson(2)
+  expect(render(c)).toContain('화면 재구성')
+})
 test('title to first command and escort gives a live objective in place of the handover clock', () => {
   const c = client()
   c.train(0)

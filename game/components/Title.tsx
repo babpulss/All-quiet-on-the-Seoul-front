@@ -133,7 +133,7 @@ export function Title({ client, state, panorama, city }: Props) {
         )}
       </section>
       <div className="shotCredit">
-        <b>2008. 06. 10</b>서울 세종로 <i /> 화면 재구성
+        <b>2008. 06. 10</b>서울 세종로 <i /> {lesson.photo === 'memory' ? 'AI 재구성 · 가상 인물' : '화면 재구성'}
       </div>
       {mode === 'drills' ? (
         <nav className="chapters" aria-label="지휘 훈련 선택">
