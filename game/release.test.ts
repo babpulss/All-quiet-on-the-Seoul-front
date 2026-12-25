@@ -43,14 +43,18 @@ test('archival cues change at the cut and never leak beyond the title or briefin
   expect(signals.turn).toBe('out')
   expect(voice[signals.turn].words).toContain('집에 가려는')
 })
-test('the commander gives formal briefing orders before the second platoon reports in',()=>{
+test('the commander gives direct orders before the second platoon reports in',()=>{
   const orders=brief.slice(0,-1)
   for(const cue of orders){
     expect(speaker(cue.voice)).toBe('지휘관')
-    expect(voice[cue.voice].words).not.toMatch(/요(?:[.!?]|$)/)
+    expect(voice[cue.voice].words).not.toMatch(/(?:요|십시오|니다)(?:[.!?]|$)/)
   }
+  expect(captionAt('map',.5)).toMatch(/하라[.!]$/)
+  expect(captionAt('reserve',2.5)).toMatch(/4소대.*하라[.!]$/)
+  expect(captionAt('objective',3)).toBe('그때까지 두 곳을 확보하라.')
   expect(orders.at(-1)?.to).toBe(24)
   expect(speaker(brief.at(-1)!.voice)).toBe('2소대')
+  expect(captionAt('lostB',.5)).toContain('뚫렸습니다')
 })
 test('the archive subtitle only shows the thought currently being spoken',()=>{
   expect(captionAt('may2',.1)).toBe('5월 2일 밤, 청계광장에 촛불이 켜졌습니다.')

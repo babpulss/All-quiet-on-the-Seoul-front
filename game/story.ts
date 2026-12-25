@@ -16,10 +16,10 @@ export const voice:Record<string,Voice>={
   may29:take('archive',9.98,17.63,'한 달도 안 돼서 집회는 서울광장까지 번졌고, 밤이 되자 사람들은 차도로 걸어 나왔습니다.'),
   june1:take('archive',17.92,25.43,'6월 첫날 새벽, 행진을 막아선 경찰과 시위대가 부딪쳤습니다. 물대포도 등장했습니다.'),
   june10:take('archive',25.86,35.68,'그리고 아흐레 뒤, 서울 한복판에 컨테이너로 쌓은 벽이 생겼습니다. 그날 저녁, 그 벽 앞에 모인 사람들은 노래를 불렀습니다.'),
-  map:take('command',0,5.56,'지도를 보십시오. 이순신 장군 동상 아래, 여기.'),
-  sites:take('command',briefTime.sites,11.25,'서쪽은 계단, 중앙은 횡단보도, 동쪽은 지하철 입구입니다.'),
-  reserve:take('command',briefTime.reserve,18.57,'한 소대씩 맡기고, 넷은 남겨 두십시오. 지원이 필요한 곳은 현장에서 판단합니다.'),
-  objective:take('command',briefTime.objective,23.25,'교대는 밤 아홉 시. 그때 두 곳을 확보하십시오.'),
+  map:take('command',0,5.56,'지도에 주목하라. 이순신 장군 동상 아래, 여기.'),
+  sites:take('command',briefTime.sites,11.25,'서쪽은 계단, 중앙은 횡단보도, 동쪽은 지하철 입구다.'),
+  reserve:take('command',briefTime.reserve,briefTime.objective,'한 소대씩 배치하라. 4소대는 대기하라. 지원이 필요한 곳은 현장에서 판단하라.'),
+  objective:take('command',briefTime.objective,23.55,'교대는 밤 아홉 시. 그때까지 두 곳을 확보하라.'),
   call:take('command',24,25.66,'3소대, 들리나?'),
   minute:take('command',26.1,28.54,'교대까지 1분 남았다!'),
   rally:take('orders',0.34,1.79,'방패 붙여!'),
@@ -56,8 +56,8 @@ const beats:Record<string,[number,string][]>={
   june10:[[1.5,'서울 한복판에'],[5.52,'그날 저녁,']],
   map:[[briefTime.statue,'이순신']],
   sites:[[briefTime.center-briefTime.sites,'중앙은'],[briefTime.east-briefTime.sites,'동쪽은']],
-  reserve:[[briefTime.fourth-briefTime.reserve,'넷은'],[briefTime.support-briefTime.reserve,'지원이']],
-  objective:[[2.08,'그때 두 곳을']],
+  reserve:[[briefTime.fourth-briefTime.reserve,'4소대는'],[briefTime.support-briefTime.reserve,'지원이']],
+  objective:[[2.08,'그때까지']],
   lostB:[[2.27,'지금 횡단보도']]
 }
 export function captionAt(key:string,t:number){
