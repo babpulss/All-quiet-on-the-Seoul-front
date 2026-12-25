@@ -1,6 +1,6 @@
 # 서울 전선 이상 없다
 
-**[서울 전선 이상 없다 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 서울 세종로 사거리 · PC 브라우저
+**[본편 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · **[세종로 실험실 네 편](https://all-quiet-on-the-seoul-front.pages.dev/lab/)** · PC 브라우저
 
 고립된 대원을 직접 감싸고 구호소까지 호송해. 현장에 남은 소대로 거점을 지키고 교대 때까지 귀갓길을 열어 둬.
 
@@ -50,6 +50,17 @@
 | `Space` · `Backspace` | 정지·재개 · 선택한 소대 및 공용 예약 취소. 증원·채증·공개와 사건 대응도 예약할 수 있어. |
 | `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
 
+## 세종로 실험실
+
+[런처](https://all-quiet-on-the-seoul-front.pages.dev/lab/)에서 숫자키 `1`~`4`로 바로 시작해. `?`로 네 편의 조작을 비교할 수 있어. [상세 조작법과 로컬 실행](lab/README.md)
+
+| 게임 | 플레이 | 한 판 |
+| --- | --- | --- |
+| [01 닭장차와 방패벽](https://all-quiet-on-the-seoul-front.pages.dev/lab/01-shield-wall/) | 버스에서 12명을 편성하고 세 번 출동해. 후송된 대원의 자리는 비어 있어. | 약 3분 |
+| [02 지휘차 04호](https://all-quiet-on-the-seoul-front.pages.dev/lab/02-radio-desk/) | 무전과 CCTV를 대조해 종이지도에 상황을 기록하고 본청 전화에 응답해. | 4분 |
+| [03 1열 3번](https://all-quiet-on-the-seoul-front.pages.dev/lab/03-visor-line/) | 김 서린 바이저 너머로 밀려오는 인파를 보고 양옆 동료를 지켜. | 3분 |
+| [04 지휘차와 아스팔트](https://all-quiet-on-the-seoul-front.pages.dev/lab/04-hybrid-command/) | 세 구역을 지휘하다 한 곳으로 출동해. 다른 두 곳은 무전으로 지휘해. | 5분 |
+
 ## 버전 구분
 
 - [공개판](https://all-quiet-on-the-seoul-front.pages.dev/)은 `main`에서 빌드한 작전 두 편과 기초 훈련 네 편을 담고 있어. [네 가지 훈련 검증 내역](docs/play/training.md)과 [GitHub 배포 기록(JSON)](https://api.github.com/repos/babpulss/All-quiet-on-the-Seoul-front/deployments?environment=production)에서 진행 상황을 확인할 수 있어.
@@ -61,7 +72,7 @@
 
 [Direct Upload 안내](https://developers.cloudflare.com/pages/get-started/direct-upload/)에 따라 대시보드에서 `output/game/Seoul-Front-Cloudflare.zip`을 업로드할 수 있어. 명령줄에서 업로드할 때는 `output/game/cloudflare/` 폴더를 사용해. 서버 코드, API 키, 데이터베이스가 필요 없어.
 
-ZIP 루트에 `index.html`과 `_headers`가 있어. `assets/`의 PNG와 MP3는 내용이 바뀌면 파일 이름도 바뀌어. 오프라인용 단일 HTML은 파일당 25 MiB 제한을 넘기 때문에 웹용으로 따로 나눴어.
+ZIP 루트에 본편 `index.html`과 `_headers`가 있고 `lab/`에 실험실 런처와 게임 네 편이 있어. `assets/`의 PNG와 MP3는 내용이 바뀌면 파일 이름도 바뀌어. 오프라인용 단일 HTML은 파일당 25 MiB 제한을 넘기 때문에 웹용으로 따로 나눴어.
 
 로컬에서 웹 버전을 확인하려면 저장소 루트에서 다음 명령을 실행하고 브라우저로 [로컬 주소](http://127.0.0.1:5173/)를 열어.
 
@@ -83,6 +94,7 @@ bun install --frozen-lockfile
 bun run typecheck
 bun run build
 cd ..
+game/node_modules/.bin/tsc -p lab/tsconfig.json
 bun test
 bun test game/{selection,training,support-drill,camera,drill-radio}.test.ts game/training-ui.test.tsx
 ```

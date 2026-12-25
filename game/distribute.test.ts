@@ -5,8 +5,11 @@ import {verifyWebBuild} from './distribute'
 
 const output=join(import.meta.dir,'../output/game')
 const index='<script type="application/json" id="assets">{"cover":"assets/cover-abcd1234abcd1234.png"}</script>'
+const labPages=['','01-shield-wall/','02-radio-desk/','03-visor-line/','04-hybrid-command/']
+  .map(path=>'lab/'+path+'index.html')
 const sample=[
   {path:'index.html',size:index.length},{path:'_headers',size:100},
+  ...labPages.map(path=>({path,size:500})),
   {path:'og-image.jpg',size:200},{path:'assets/cover-abcd1234abcd1234.png',size:100}
 ]
 
@@ -16,10 +19,25 @@ test('web builds reject missing, private, oversized and extra files before uploa
   expect(()=>verifyWebBuild(index,sample.slice(0,-1))).toThrow('cover')
   expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='og-image.jpg'))).toThrow('og-image.jpg')
   expect(()=>verifyWebBuild(index,[...sample,{path:'source.wav',size:5}])).toThrow('source.wav')
+  expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!==labPages[2]))).toThrow(labPages[2])
+  expect(()=>verifyWebBuild(index,[...sample,{path:'lab/02-radio-desk/radio.mp3',size:500}])).toThrow('radio.mp3')
   expect(()=>verifyWebBuild(index,sample.map(f=>({...f,size:25*1024*1024+1})))).toThrow('25 MiB')
   expect(()=>verifyWebBuild(index,Array(1001).fill(sample[0]))).toThrow('1000')
   expect(()=>verifyWebBuild(index.replace('assets/','https://remote/'),sample)).toThrow('https:')
   expect(()=>verifyWebBuild(index.replace('assets/','../'),sample)).toThrow('..')
+})
+test('Pages ZIP includes only the five playable lab pages, identical to the fresh build',async()=>{
+  const zip=join(output,'Seoul-Front-Cloudflare.zip')
+  const paths=Bun.spawnSync(['unzip','-Z1',zip]).stdout.toString().trim().split('\n')
+  expect(paths.filter(p=>p.startsWith('lab/')).sort()).toEqual([...labPages].sort())
+  await Promise.all(labPages.map(async path=>{
+    const child=Bun.spawn(['unzip','-p',zip,path],{stdout:'pipe'})
+    const [bytes,local,code]=await Promise.all([
+      new Response(child.stdout).arrayBuffer(),readFile(join(import.meta.dir,'..',path)),child.exited
+    ])
+    expect(code).toBe(0)
+    expect(Buffer.from(bytes).equals(local)).toBeTrue()
+  }))
 })
 test('the static share card points to the JPEG shipped in the Pages ZIP',async()=>{
   const zip=join(output,'Seoul-Front-Cloudflare.zip')

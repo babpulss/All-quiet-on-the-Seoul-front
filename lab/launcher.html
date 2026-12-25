@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07131d">
+<title>서울 전선 이상 없다 · 세종로의 네 시점</title>
+<style>/* style */</style></head>
+<body>
+<main>
+<header>
+  <div class="name"><svg viewBox="0 0 40 35" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M1 28H39M4 21H36L31 10H9ZM20 0V6M4 4L9 8M36 4L31 8"/><path fill="currentColor" d="M12 14H18V17H11Z"/></svg>서울 전선 이상 없다</div>
+  <span class="edition">2008. 06. 10　 /　 서울 세종로</span>
+  <a href="../" id="home" hidden>← 본편</a>
+  <button id="help"><kbd>?</kbd> 조작 비교</button>
+</header>
+<section class="focus">
+  <div class="frames" aria-hidden="true">
+    <canvas id="wall"></canvas>
+    <canvas id="radio" width="1440" height="640"></canvas>
+    <canvas id="visor"></canvas>
+    <div id="hybrid"></div>
+  </div>
+  <article>
+    <div class="tag"><span id="number"></span><span id="genre"></span></div>
+    <h1></h1>
+    <p></p>
+    <a id="play">시작하기　<kbd>Enter</kbd><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 11H19M12 4L19 11L12 18"/></svg></a>
+  </article>
+</section>
+<nav aria-label="게임 선택">
+  <div class="selector">네 가지 시점<span><kbd>←</kbd> <kbd>→</kbd> 선택　 <kbd>1</kbd> – <kbd>4</kbd> 바로 실행</span></div>
+  <div class="games">
+    <a id="proto1" href="./01-shield-wall/index.html"><canvas aria-hidden="true"></canvas><div><b>01</b><span>닭장차와 방패벽</span><small>분대장 · 약 3분</small></div></a>
+    <a id="proto2" href="./02-radio-desk/index.html"><canvas aria-hidden="true"></canvas><div><b>02</b><span>지휘차 04호</span><small>무전 지휘 · 4분</small></div></a>
+    <a id="proto3" href="./03-visor-line/index.html"><canvas aria-hidden="true"></canvas><div><b>03</b><span>1열 3번</span><small>1인칭 대원 · 3분</small></div></a>
+    <a id="proto4" href="./04-hybrid-command/index.html"><div><b>04</b><span>지휘차와 아스팔트</span><small>지휘와 출동 · 5분</small></div></a>
+  </div>
+</nav>
+</main>
+<dialog>
+  <div class="name">조작 비교<button id="close">닫기　Esc</button></div>
+  <dl>
+    <dt>01　닭장차와 방패벽</dt><dd>버스에서 두 대원을 골라 자리를 바꿔. 출동 후 WASD로 이동하고 마우스로 대열을 틀어. 우클릭으로 버티고 Space로 구조해. Q는 교대, E는 제지야.</dd>
+    <dt>02　지휘차 04호</dt><dd>1~4로 무전을 듣고 R로 보고를 받아. 지도에 자석을 놓고 화면 아래 버튼으로 구역을 확인해. H로 본청 전화를 받아.</dd>
+    <dt>03　1열 3번</dt><dd>마우스로 방패를 틀고 Space로 버텨. F로 김을 닦고 A와 D로 동료를 붙잡아. E를 1초간 누르면 구조해. 호루라기에 맞춰 S로 후퇴해.</dd>
+    <dt>04　지휘차와 아스팔트</dt><dd>1~3으로 출동한 뒤 WASD로 움직여. 우클릭으로 버티고 Space로 구조해. E는 제지, Tab은 지휘차 복귀, H는 살수 보류야.</dd>
+  </dl>
+</dialog>
+<script>/* game */</script>
+</body></html>

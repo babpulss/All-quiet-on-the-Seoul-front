@@ -300,7 +300,9 @@
 .masthead .icon {border:1px solid #ffffff52;padding:0;width:2.5em;height:2.5em;background:#0a0d0e4d}
 .masthead button:hover:enabled {color:var(--order);background:transparent}
 .modes {display:flex;align-items:center;gap:1.45em;margin-bottom:clamp(12px,3.6vh,50px)}
-.modes button {padding:.44em .04em;border:none;border-bottom:3px solid transparent;background:transparent;color:#d1d3d0;font-size:clamp(15px,1.32vw,24px);font-weight:750;text-shadow:0 2px 6px #000}
+.modes button,.modes a {padding:.44em .04em;border:none;border-bottom:3px solid transparent;background:transparent;color:#d1d3d0;font-size:clamp(15px,1.32vw,24px);font-weight:750;text-shadow:0 2px 6px #000}
+.modes a {white-space:nowrap;color:var(--order)}
+.modes a:hover {border-bottom-color:currentColor}
 .modes button[aria-pressed=true] {color:var(--paper);border-color:var(--signal)}
 .modes button:hover:enabled {background:none;color:var(--order)}
 .launchMission {display:flex;align-items:center;gap:1.4em;margin-top:clamp(18px,3.5vh,50px)}
@@ -394,6 +396,7 @@
   .masthead h1 {font-size:clamp(16px,3.7vw,22px)}
   .masthead h1 small,.masthead h1 svg,.shotCredit {display:none}
   .masthead button {font-size:12px}
+  .modes {gap:clamp(6px,2.4vw,14px);flex-wrap:wrap}
   .brief {padding-block:4vh;max-width:90%}
   .brief h2 {font-size:12vw}
   .brief p,.brief strong,.trainingNo {font-size:clamp(14px,3.3vw,17px)}

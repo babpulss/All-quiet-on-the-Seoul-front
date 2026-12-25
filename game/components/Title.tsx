@@ -50,6 +50,7 @@ export function Title({ client, state, panorama, city }: Props) {
   const { screen, status, lesson: id, settings, mode } = state
   const lesson = mode === 'drills' ? lessons[id] : missions[mode]
   const lit = lesson.photo === 'cover'
+  const online = typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
   return (
     <section id="front" hidden={screen !== 'front'} data-still={settings.reduced || undefined}>
       <div className="filmStill" data-photo={lesson.photo}>
@@ -85,6 +86,7 @@ export function Title({ client, state, panorama, city }: Props) {
               {name}
             </button>
           ))}
+          {online && <a href="./lab/" aria-label="세종로 실험실">실험실 <span aria-hidden="true">↗</span></a>}
         </nav>
         <div key={mode + id} aria-live="polite">
           <div className="trainingNo">

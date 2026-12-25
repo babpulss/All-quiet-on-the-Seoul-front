@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>1열 3번 · 김 서린 바이저</title>
+  <style>/* style */</style>
+</head>
+<body data-screen="title">
+  <canvas id="scene" aria-label="헬멧 안에서 바라본 세종로 사거리"></canvas>
+  <main>
+    <header>
+      <a href="../index.html" class="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        실험실
+      </a>
+      <button id="mute" title="소리 전환 (M)" aria-label="소리 끄기">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 4 5 9H2v6h3l6 5z"/>
+          <path class="sound" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
+          <path class="silent" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+      </button>
+      <button id="pause" title="일시정지 (Esc)" aria-label="일시정지" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg>
+      </button>
+    </header>
+
+    <section id="title" class="intro">
+      <div class="location"><i></i>서울 세종로 <span>20:50</span></div>
+      <h1>1열 <em>3</em>번</h1>
+      <h2>김 서린 바이저</h2>
+      <p>인파가 밀려오는 쪽으로 방패를 기울여.<br>3분 동안 동료와 발밑의 시민을 지켜.</p>
+      <div class="buttons">
+        <button class="primary" id="start">대열 합류 <kbd>Enter ↵</kbd></button>
+        <button class="plain" id="help">조작법</button>
+      </div>
+    </section>
+
+    <section id="playing" hidden>
+      <div class="status">
+        <div class="metric" id="posture"><div>균형 <b></b></div><i></i></div>
+        <div class="clock"><strong id="timer"></strong><span id="beat"></span></div>
+        <div class="metric" id="fog"><div>김 서림 <b></b></div><i></i></div>
+      </div>
+      <div class="side left" id="taejun" hidden><kbd>A</kbd><span></span><i></i></div>
+      <div class="side right" id="minsu" hidden><kbd>D</kbd><span></span><i></i></div>
+      <div class="side center" id="rescue" hidden><kbd>E</kbd><span></span><i></i></div>
+      <div id="feedback"></div>
+      <div id="dialogue"><span id="speaker"></span><span id="words"></span></div>
+      <div id="actions" aria-label="조작">
+        <span class="steer"><kbd>← ↑ →</kbd> 방패 각도</span>
+        <button data-action="brace"><kbd>Space</kbd> 버티기</button>
+        <button data-action="wipe"><kbd>F</kbd> 김 닦기</button>
+        <button data-action="gripLeft"><kbd>A</kbd> 태준 제지</button>
+        <button data-action="gripRight"><kbd>D</kbd> 민수 부축</button>
+        <button data-action="rescue"><kbd>E</kbd> 구조</button>
+        <button data-action="backpedal"><kbd>S</kbd> 후퇴</button>
+      </div>
+    </section>
+
+    <section id="manual" class="overlay" hidden>
+      <div class="instructions">
+        <div class="location"><i></i>1열 3번 · 한지훈</div>
+        <h2 id="menu-title">조작법</h2>
+        <dl>
+          <dt>마우스 이동 / 방향키</dt><dd>인파 쪽으로 기울여. 생수병과 플래시는 위로 막아.</dd>
+          <dt>우클릭 / Space</dt><dd>충돌 직전에 버티면 균형이 돌아와. 오래 버티면 숨이 차.</dd>
+          <dt>F</dt><dd>한숨 돌릴 때 김을 닦아. 닦는 동안은 충격이 2배야.</dd>
+          <dt>A / D</dt><dd>왼쪽 태준을 말리거나 오른쪽 민수를 부축해. 잡을 때까지 꾹 눌러.</dd>
+          <dt>E 길게</dt><dd>인파가 물러나면 1초간 눌러 쓰러진 사람을 끌어내.</dd>
+          <dt>S</dt><dd>마지막에 두 번째 호루라기가 울리면 한 걸음씩 물러서.</dd>
+        </dl>
+        <div class="buttons">
+          <button class="primary" id="resume"><span id="resume-label">계속하기</span> <kbd>Esc</kbd></button>
+          <button class="plain" id="restart">처음부터 <kbd>R</kbd></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="ending" class="overlay" hidden>
+      <div>
+        <article>
+          <div class="paper-head"><strong>서울 조간</strong><span id="outcome"></span></div>
+          <h2 id="headline"></h2>
+          <p id="subhead"></p>
+          <div id="notes"></div>
+          <div id="record"></div>
+        </article>
+        <div class="buttons">
+          <button class="primary" id="retry">다시 도전 <kbd>Enter ↵</kbd></button>
+          <button class="plain" id="to-title">첫 화면</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>/* game */</script>
+</body>
+</html>

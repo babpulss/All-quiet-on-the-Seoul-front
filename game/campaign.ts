@@ -265,7 +265,7 @@ export class Campaign {
     }
     if (screen === 'front' && status === 'ready') {
       const direction = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0
-      const focused = (e.target as Element | null)?.closest('button')
+      const focused = (e.target as Element | null)?.closest('button,a')
       if (direction && mode === 'drills') {
         e.preventDefault()
         const index = ((lesson + direction + lessons.length) % lessons.length) as Lesson

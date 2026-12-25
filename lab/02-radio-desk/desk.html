@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지휘차 04호 · 무전과 사각지대</title><style>/* style */</style></head>
+<body>
+<main>
+  <header>
+    <a href="../index.html">‹ 실험실</a>
+    <h1><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 4Q-3 13 5 22M27 4Q35 13 27 22M10 7Q4 13 10 19M22 7Q28 13 22 19M16 14L9 30M16 14L23 30M12 24H20"/><circle fill="currentColor" cx="16" cy="13" r="2"/></svg>지휘차 <em>04</em>호</h1>
+    <span id="act">세종로 · 야간 근무</span>
+    <div id="clock"><time>20:40:00</time><span>교대 21:00</span></div>
+    <nav><button id="mute" title="소리 전환 (M)">소리 켬</button><button id="guide">조작법</button>
+      <button id="speed">1×</button><button id="pause" disabled>정지</button></nav>
+  </header>
+  <section class="monitors" aria-label="현장 영상"></section>
+  <div class="sub" role="status" id="voice"></div>
+  <section class="console">
+    <article class="module" id="board">
+      <h2><b>01</b>세종로 작전도 <small>수동 기록</small></h2>
+      <div class="paper"><canvas width="900" height="600"></canvas></div>
+      <div class="map-note"></div>
+      <div class="tray" aria-label="자석함"></div>
+    </article>
+    <article class="module" id="radio">
+      <h2><b>02</b>소대 무전 <small id="signal"></small></h2>
+      <div id="channels"></div>
+      <div id="log" role="log" aria-label="무전 기록"></div>
+      <div class="orders">
+        <button id="report">상황 보고 요청 <kbd>R</kbd></button>
+        <div id="postures">
+          <button data-mode="HOLD">전열 유지</button>
+          <button data-mode="ANGLE">사선 유도</button>
+          <button data-mode="OPEN">통로 개방</button>
+        </div>
+        <div id="travel">
+          <select aria-label="목표 구역" id="destination"></select>
+          <button id="move">소대 이동</button>
+        </div>
+        <div class="bus"><button id="deploy">차벽 배치</button><button id="pull">차벽 회수</button></div>
+      </div>
+    </article>
+    <article class="module" id="hq">
+      <h2><b>03</b>본청 직통선 <small id="phoneState"></small></h2>
+      <div class="risk"><div>문책 위험 <strong>10</strong></div><meter min="0" max="100" low="55" high="80" optimum="0" value="10"></meter></div>
+      <section id="phone"></section>
+      <div id="watch"></div>
+    </article>
+  </section>
+</main>
+<dialog id="manual">
+  <h3>지휘차 근무 수칙</h3>
+  <p><b>목표</b>　4분 동안 압착을 막고, 고립 대원을 구하고, 살수를 막아. 중상 5명 또는 문책 위험 100에 도달하면 즉시 지휘가 끝나.</p>
+  <p><b>무전</b>　숫자 1~4로 채널을 바꾸고 R로 보고를 받아. 1소대는 위험을 줄여 말하고 2소대는 과장해. 고립이 발생하면 4소대를 보내거나 해당 구역의 통로를 열어.</p>
+  <p><b>화면</b>　각 모니터의 1~5가 구역 번호야. 신호 전환에 1.5초가 걸려. 과밀을 발견하면 화면을 눌러 판독해. 3·4소대의 현장 보고나 CCTV로 확보한 근거는 65초 동안 유효해.</p>
+  <p><b>작전도</b>　자석은 직접 끌어다 놓거나 선택한 뒤 구역을 눌러. 우클릭하면 자석함으로 돌아와. 자석과 별개로 무전기에서 이동 명령을 내려야 해.</p>
+  <p><b>본청</b>　20초 안에 전화를 받아. 복종하면 문책 위험은 줄어들지만 통로가 막혀. 지연하면 35초를 벌어. 거부하면 교신이 되는 대열이 물러나고 문책 위험이 35 올라가. 살수는 교대 전에 취소해.</p>
+  <footer><button id="restart">처음으로</button><button id="close" class="primary">돌아가기</button></footer>
+</dialog>
+<dialog id="ending"></dialog>
+<script>/* game */</script></body></html>
