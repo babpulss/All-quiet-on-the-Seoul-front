@@ -43,7 +43,7 @@ export function fieldContact(g: Game) {
   for (const s of g.squads) {
     if (s.rest) continue
     for (const a of s.members) {
-      if (a.duty === 'custody' || a.duty === 'replacement' || a.due > g.tick || a.holdUntil > g.tick) continue
+      if ((a.duty && a.duty !== 'guard') || a.due > g.tick || a.holdUntil > g.tick) continue
       const x = col(a.cell),
         y = row(a.cell)
       const lane = areas.findIndex(c => Math.abs(x + 0.5 - c.x) < 9)

@@ -1,7 +1,8 @@
 import { at, col, row, sector, signal, W, areas, type Agent, type Game } from './world'
 import { approach, makeSpace, distance, landed } from './passage'
-import { move, free } from './routing'
+import { move, free, reaction } from './routing'
 import type { ExitSite } from './training'
+import { escortDelayed } from './incident'
 import { shelter } from './shelters'
 
 // The outside positions are held by real platoon members. Compression
@@ -267,9 +268,7 @@ function handover(g: Game, r: Guard) {
     for (let i = -8; i <= 8; i++) approachLine.add(at(r.x + i, r.y - 6))
     for (const p of team) {
       if (distance(p, r.x, r.y) <= 10) continue
-      const lane = areas.reduce((best, a) =>
-        Math.abs(a.x - col(p.cell)) < Math.abs(best.x - col(p.cell)) ? a : best
-      )
+      const lane = areas.reduce((best, a) => (Math.abs(a.x - col(p.cell)) < Math.abs(best.x - col(p.cell)) ? a : best))
       approach(g, p, approachLine, new Set(), lane.x)
     }
     return
@@ -336,17 +335,31 @@ function resize(g: Game, r: Guard, tight: boolean) {
   return true
 }
 
+function scanRoute(g: Game, ahead: number, y: number, preview = false) {
+  let crowd = 0,
+    support = 0,
+    pushing = 0
+  for (const a of g.people) {
+    if (a.duty || distance(a, ahead, y - 4) > 10) continue
+    if (a.team >= 0 && !g.squads[a.team].rest && landed(g, a)) support++
+    if (a.state !== 'north') continue
+    crowd++
+    if (preview && reaction(g, a) === 'push') pushing++
+  }
+  return { crowded: crowd > 6 && support < Math.min(16, Math.ceil(crowd / 2)), pushing, crowd }
+}
+
+export function routeStatus(g: Game, side: ExitSite) {
+  const { crowded, pushing, crowd } = scanRoute(g, areas[side].x, g.training?.guard?.y ?? 42, true)
+  if (crowded) return '단절 위험'
+  if (pushing >= 10) return '강행 다수'
+  return crowd >= 32 ? '밀집' : '여유'
+}
+
 function pressureAhead(g: Game, r: Guard, side: ExitSite) {
   const ahead = r.x + (side === 0 ? -6 : 6)
   if (Math.abs(ahead - areas[side].x) > 12) return false
-  let crowd = 0,
-    support = 0
-  for (const a of g.people) {
-    if (a.duty || distance(a, ahead, r.y - 4) > 10) continue
-    if (a.team >= 0 && !g.squads[a.team].rest && landed(g, a)) support++
-    if (a.state === 'north') crowd++
-  }
-  return crowd > 6 && support < Math.min(16, Math.ceil(crowd / 2))
+  return scanRoute(g, ahead, r.y).crowded
 }
 
 // A turn is complete only when the last pair of feet has left its old cell.
@@ -379,8 +392,7 @@ function advanceParty(g: Game, party: Party, side: ExitSite, ring?: Guard) {
       return
     }
     t.blocked = null
-    if (ring.stalledAt !== side || ring.wards.every(p => !live(p) || p.rescueGate !== undefined))
-      ring.stalledAt = null
+    if (ring.stalledAt !== side || ring.wards.every(p => !live(p) || p.rescueGate !== undefined)) ring.stalledAt = null
     const tight = !!dx && party.x > 11 && party.x < 109 && areas.some(a => Math.abs(party.x - a.x) <= 11)
     if (resize(g, ring, tight)) return
   }
@@ -435,7 +447,10 @@ export function protectionStep(g: Game) {
     if (r.guards.length) {
       if (r.formed && posts(r).some(k => !r.guards.includes(g.people[g.occ[k]]))) r.formed = false
       if (!r.formed) join(g, r)
-      if (r.formed && t.exit !== null) advanceParty(g, r, t.exit, r)
+      if (r.formed && t.exit !== null) {
+        if (escortDelayed(t.incident) && r.wards.some(p => live(p) && p.rescueGate === undefined)) t.incident!.delayed++
+        else advanceParty(g, r, t.exit, r)
+      }
       outward(r)
     }
   }
@@ -446,7 +461,11 @@ export function protectionStep(g: Game) {
   const pressure = unsafe.some(p =>
     g.people.some(a => a.state === 'north' && distance(p, col(a.cell), row(a.cell)) <= 3)
   )
-  if (pressure) t.cohesion = Math.max(0, t.cohesion - (t.lesson === 3 ? 0.12 : t.lesson === 2 ? 0.16 : 0.25))
-  else if (!unsafe.length) t.cohesion = Math.min(100, t.cohesion + 0.3)
+  if (pressure) {
+    t.stats.exposed++
+    const before = t.cohesion
+    t.cohesion = Math.max(0, before - [0.3, 0.3, 0.2, 0.16][t.lesson])
+    if (before >= 35 && t.cohesion < 35) signal(g, 'exposed', '결속 저하 · 고립 대원을 보호하라')
+  } else if (!unsafe.length) t.cohesion = Math.min(100, t.cohesion + 0.2)
   if (t.exit === null) t.blocked = readyToEscort(g) ? null : 1
 }

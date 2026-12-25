@@ -1,25 +1,32 @@
+import {applyFieldOrders,type Reservation} from './field-plan'
 import {resolveLine} from './deployment'
 import {overlapping} from './selection'
-import {trainingGame,type Lesson,type ExitSite} from './training'
+import {trainingGame,type Mission,type ExitSite} from './training'
 import {newGame,signal,tickMs,type Game} from './world'
 import {step,order,reason,type Move,type Command} from './sim'
 
 export type Pending={move?:Move}
 export type Session={
   game:Game,phase:'plan'|'run'|'pause'|'finished',pending:Pending[],queue:Set<number>,
-  escortPlan:ExitSite|null,busPlan:number,speed:1|2,elapsed:number,auto:boolean,notice:string
+  actions:Reservation[],guidance:boolean,escortPlan:ExitSite|null,busPlan:number,speed:1|2,elapsed:number,auto:boolean,notice:string
 }
-export function createSession(auto=true,lesson?:Lesson):Session{
-  return {game:lesson===undefined?newGame():trainingGame(lesson),escortPlan:null,phase:'plan',pending:[{},{},{},{}],queue:new Set(),busPlan:-1,speed:1,elapsed:0,auto,notice:''}
+export function createSession(auto=true,lesson?:Mission):Session{
+  const game=lesson===undefined?newGame():trainingGame(lesson)
+  return {
+    game,phase:'plan',pending:[{},{},{},{}],queue:new Set(),actions:[],escortPlan:null,busPlan:-1,
+    guidance:true,speed:1,elapsed:0,auto,notice:''
+  }
 }
 export function clearPlan(c:Session,squad:number){
+  c.actions=c.actions.filter(q=>q.squad!==null&&q.squad!==squad)
   c.queue.delete(squad)
   c.pending[squad]={}
 }
 export function issue(c:Session,cmd:Command):string{
   if(c.phase==='finished')return '작전 종료'
   if(cmd.kind==='cancelBus'&&c.busPlan>=0){c.busPlan=-1;return ''}
-  const error=reason(c.game,cmd)
+  const publishing=cmd.kind==='escort'&&c.actions.some(q=>q.action==='publish')
+  const error=reason(c.game,cmd,publishing)
   if(error)return error
   if(c.phase==='run'||cmd.kind==='cancelBus')return order(c.game,cmd)
   if(cmd.kind==='escort'){c.escortPlan=cmd.area;return ''}
@@ -64,7 +71,13 @@ export function play(c:Session){
   }
   c.queue.clear()
   if(c.busPlan>=0){order(c.game,{kind:'bus',slot:c.busPlan});c.busPlan=-1}
-  if(c.escortPlan!==null){order(c.game,{kind:'escort',area:c.escortPlan});c.escortPlan=null}
+  applyFieldOrders(c)
+  if(c.game.end){c.phase='finished';return}
+  if(c.escortPlan!==null){
+    const error=order(c.game,{kind:'escort',area:c.escortPlan})
+    if(error)signal(c.game,'cancel','호송 예약 취소 · '+error)
+    c.escortPlan=null
+  }
   c.phase='run';c.notice=''
 }
 export function pause(c:Session){
@@ -79,7 +92,7 @@ export function update(c:Session,dt:number){
     const start=g.events.length
     step(g)
     if(g.end){c.phase='finished';c.elapsed=0;break}
-    if(g.training)continue
+    if(g.training&&!g.training.operation)continue
     for(let i=start;i<g.events.length;i++){
       const e=g.events[i]
       const first=e.code==='loss'&&!g.firstLoss

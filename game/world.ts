@@ -37,7 +37,8 @@ export function zoneFor(k:number) {
 export type CrowdState='north'|'wait'|'choir'|'watch'|'return'|'gone'|'duty'|'rescue'|'relief'
 export type Agent={
   rescueGate?:0|2,
-  duty?:'guard'|'custody'|'replacement', braceUntil?:number, engagedAt?:number, frontAt?:number,
+  reaction?:'yield'|'push'|'detour',reactionUntil?:number,
+  duty?:'guard'|'custody'|'replacement'|'mediator', braceUntil?:number, engagedAt?:number, frontAt?:number,
   id:number,team:number,role:string,state:CrowdState,cell:number,from:number,moved:number,due:number,
   face:number,offset:number,goal:number,rank:number,launch:number,entered:number,wait:number,
   pressure:number,injured:boolean,holdUntil:number,turnAt:number,lastAdvance:number,

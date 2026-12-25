@@ -4,6 +4,8 @@ import type { Support } from './support'
 import { at, newGame, rank, spawnAgent, type Agent, type Game } from './world'
 
 export type Lesson = 0 | 1 | 2 | 3
+export type Mission = Lesson | 'operation'
+export const targets = [70, 65, 75, 90] as const
 export type ExitSite = 0 | 2
 
 export const lessons = [
@@ -51,6 +53,8 @@ export const lessons = [
 
 export type Training = {
   lesson: Lesson
+  operation: boolean
+  stats: { minOrg: number; exposed: number; crowded: number }
   total: number
   home: number
   people: Agent[]
@@ -70,7 +74,9 @@ export type Training = {
   recorded: number
 }
 
-export function trainingGame(id: Lesson): Game {
+export function trainingGame(mission: Mission): Game {
+  const operation = mission === 'operation'
+  const id = operation ? 3 : mission
   const g = newGame(id === 1)
   const { count, home, attention } = lessons[id]
   // Keep the stable starting IDs and random seed of the shared street.
@@ -78,7 +84,7 @@ export function trainingGame(id: Lesson): Game {
   let spectator = 0
   for (const p of g.people) if (p.state === 'watch') g.occ[p.cell] = -1
   for (const person of g.people) {
-    if (person.state === 'choir') {
+    if (!operation && person.state === 'choir') {
       g.occ[person.cell] = -1
       person.state = 'gone'
     }
@@ -120,6 +126,8 @@ export function trainingGame(id: Lesson): Game {
   }
   g.training = {
     lesson: id,
+    operation,
+    stats: { minOrg: Math.min(...g.squads.map(s => s.org)), exposed: 0, crowded: 0 },
     total: count,
     home,
     people,
@@ -129,7 +137,7 @@ export function trainingGame(id: Lesson): Game {
     cohesion: 100,
     exit: id === 1 ? 0 : null,
     blocked: id === 1 ? 0 : 1,
-    attention,
+    attention: operation ? 60 : attention,
     support: [null, null, null, null],
     joined: false,
     incident: null,

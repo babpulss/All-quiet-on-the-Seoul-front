@@ -10,17 +10,27 @@ import { TitleLights } from './night'
 import { chapter, type Reel } from './story'
 import { clamp } from './world'
 import { Scene, type Pictures } from './scene'
-import { lessons, type Lesson } from './training'
+import { DrillRecords, type Attempt } from './assessment'
+import { lessons, type Lesson, type Mission } from './training'
 import { squadKey } from './selection'
 import { Battle } from './battle'
 import { ViewStore } from './view'
 
 export type Panel = 'guide' | 'settings' | 'roster' | 'sources' | 'menu'
-export type Settings = { speech: boolean; sound: boolean; auto: boolean; flow: boolean; reduced: boolean }
+export type Mode = 'drills' | 'operation' | 'archive'
+export type Settings = {
+  guidance: boolean
+  speech: boolean
+  sound: boolean
+  auto: boolean
+  flow: boolean
+  reduced: boolean
+}
 type Screen = 'debrief' | 'front' | 'tactical' | 'log' | Reel
 export type Shell = {
   screen: Screen
   lesson: Lesson
+  mode: Mode
   panel: Panel | null
   settings: Settings
   status: 'loading' | 'ready' | 'voice' | 'error'
@@ -34,6 +44,8 @@ class Launches extends Lifetime {
 export class Campaign {
   readonly shell: ViewStore<Shell>
   readonly battle: Battle
+  private readonly records = new DrillRecords()
+  previous?: Attempt
   private readonly sound: Sound
   private resumeOnClose = false
   private lastTime = 0
@@ -52,9 +64,10 @@ export class Campaign {
     this.shell = new ViewStore<Shell>({
       screen: 'front',
       lesson: 0,
+      mode: 'drills',
       panel: null,
       status: 'loading',
-      settings: { speech: true, sound: true, auto: true, flow: true, reduced }
+      settings: { guidance: true, speech: true, sound: true, auto: true, flow: true, reduced }
     })
   }
 
@@ -65,6 +78,7 @@ export class Campaign {
   configure(key: keyof Settings, value: boolean) {
     if (key === 'speech') this.sound.enableSpeech(value)
     if (key === 'sound') this.sound.mute(!value)
+    if (key === 'guidance') this.battle.guidance(value)
     if (key === 'flow') this.battle.flow(value)
     if (key === 'auto') this.battle.session.auto = value
     if (key === 'reduced') {
@@ -106,8 +120,18 @@ export class Campaign {
     this.show('front')
   }
 
+  selectMode(mode: Mode) {
+    this.change({ mode })
+  }
+
+  launch(opening = false) {
+    const { mode, lesson } = this.shell.snapshot()
+    if (mode === 'drills') return this.train(lesson)
+    this.start(opening, mode === 'operation' ? 'operation' : undefined)
+  }
+
   selectLesson(lesson: Lesson) {
-    this.change({ lesson })
+    this.change({ lesson, mode: 'drills' })
   }
 
   briefingImage(lesson: Lesson) {
@@ -119,10 +143,11 @@ export class Campaign {
   }
 
   retry() {
-    this.start(false, this.battle.session.game.training?.lesson)
+    const t = this.battle.session.game.training
+    this.start(false, t?.operation ? 'operation' : t?.lesson)
   }
 
-  start(opening = false, lesson?: Lesson) {
+  start(opening = false, lesson?: Mission) {
     const { settings, status } = this.shell.snapshot()
     if (status === 'loading' || status === 'error') return
     const request = ++this.requestId
@@ -135,9 +160,10 @@ export class Campaign {
       if (request !== this.requestId) return
     }
     const files = ['plaza', 'squelch', 'gear', 'evening', 'wave', 'impact', 'steps']
-    if (lesson === undefined) files.push('command', 'one', 'two', 'three', 'orders')
+    const timed = lesson === undefined || lesson === 'operation'
+    if (timed) files.push('command', 'one', 'two', 'three', 'orders')
     if (opening) files.push('rally', 'bus', 'stage')
-    const ready = lesson !== undefined ? Effect.void : sound.prepare(opening ? ['memo', 'archive'] : ['memo'])
+    const ready = !timed ? Effect.void : sound.prepare(opening ? ['memo', 'archive'] : ['memo'])
     const start = wait
       ? ready.pipe(
           // Install the handle before a cached opening can re-enter the UI synchronously.
@@ -145,7 +171,7 @@ export class Campaign {
           Effect.map(() => {
             if (request !== this.requestId) return
             if (this.shell.snapshot().panel) return this.change({ status: 'ready' })
-            this.enter(true, request)
+            this.enter(true, request, lesson)
           })
         )
       : ready
@@ -154,12 +180,12 @@ export class Campaign {
     if (!wait) this.enter(opening, request, lesson)
   }
 
-  private enter(opening: boolean, request: number, lesson?: Lesson) {
+  private enter(opening: boolean, request: number, lesson?: Mission) {
     if (request !== this.requestId) return
     this.film.sheet = undefined
     this.battle.reset(this.shell.snapshot().settings.auto, lesson)
     if (request !== this.requestId) return
-    if (lesson !== undefined) this.selectLesson(lesson)
+    if (typeof lesson === 'number') this.selectLesson(lesson)
     if (request !== this.requestId) return
     this.show(opening ? 'opening' : 'tactical')
     if (request === this.requestId && globalThis.document?.hidden) this.lostFocus()
@@ -214,7 +240,7 @@ export class Campaign {
   }
 
   private keyboard = (e: KeyboardEvent) => {
-    const { screen, panel, status, settings, lesson } = this.shell.snapshot()
+    const { screen, panel, status, settings, lesson, mode } = this.shell.snapshot()
     const { battle } = this
     const film = isFilm(screen)
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || panel || e.isComposing) return
@@ -240,14 +266,17 @@ export class Campaign {
     if (screen === 'front' && status === 'ready') {
       const direction = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0
       const focused = (e.target as Element | null)?.closest('button')
-      if (direction) {
+      if (direction && mode === 'drills') {
         e.preventDefault()
         const index = ((lesson + direction + lessons.length) % lessons.length) as Lesson
         this.selectLesson(index)
         focused?.ownerDocument.getElementById('course' + index)?.focus()
-      } else if (e.code === 'Enter' && (!focused || focused.id === 'course' + lesson)) {
+      } else if (
+        e.code === 'Enter' &&
+        (!focused || focused.id === 'course' + lesson || focused.id === 'mode-' + mode)
+      ) {
         e.preventDefault()
-        this.train(lesson)
+        this.launch()
       }
       return
     }
@@ -293,7 +322,7 @@ export class Campaign {
     this.lastTime = now
     const { screen, settings, panel, lesson } = this.shell.snapshot()
     if (screen === 'front') {
-      if (lessons[lesson].photo === 'cover') city.draw(now, settings.reduced)
+      if (this.shell.snapshot().mode !== 'drills' || lessons[lesson].photo === 'cover') city.draw(now, settings.reduced)
       return
     }
     if (isFilm(screen)) {
@@ -303,7 +332,8 @@ export class Campaign {
     if (screen !== 'tactical') return
     const b = this.battle
     if (b.tick(dt, now)) {
-      if (!b.session.game.training) return this.show('end')
+      if (!b.session.game.training || b.session.game.training.operation) return this.show('end')
+      this.previous = this.records.finish(b.session.game)
       scene.battle(b.session, b.focus, now, settings.reduced)
       return this.show('debrief')
     }

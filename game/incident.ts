@@ -10,7 +10,11 @@ export type Incident = {
   start: number
   origin: number
   passage: Set<number>
-  phase: 'open' | 'approach' | 'escort' | 'returning' | 'done' | 'ended'
+  density: number
+  denseTicks: number
+  delayed: number
+  mediatingUntil?: number
+  phase: 'mediating' | 'resolved' | 'open' | 'approach' | 'escort' | 'returning' | 'done' | 'ended'
   handedOver?: number
 }
 const distance = (a: Agent, b: Agent) =>
@@ -37,7 +41,8 @@ function encounter(g: Game): Incident | null {
       y = row(actor.cell)
     // Never pin a bystander or an officer inside a moving ring.
     const behind = (r.x - x) * (t.exit === 2 ? 1 : -1)
-    if (y < 36 || y > 44 || Math.abs(x - 60) > 6 || behind < 8 || behind > 19) continue
+    if (y < 36 || y > (t.operation ? 48 : 44) || Math.abs(x - 60) > 6 || behind < 8 || behind > (t.operation ? 26 : 19))
+      continue
     const group = nearby(g, actor)
     if (group.length < 4) continue
     const other = group.find(a => a.due <= g.tick && a.holdUntil <= g.tick && distance(a, actor) === 1)
@@ -47,7 +52,18 @@ function encounter(g: Game): Incident | null {
     actor.holdUntil = other.holdUntil = g.tick + 120
     actor.braceUntil = other.braceUntil = g.tick + 8
     signal(g, 'altercation', '중앙에서 한 명이 옆 사람을 밀치고 있습니다.')
-    return { actor, other, officers: [], passage: new Set(), origin: actor.cell, phase: 'open', start: g.tick }
+    return {
+      actor,
+      other,
+      officers: [],
+      passage: new Set(),
+      origin: actor.cell,
+      phase: 'open',
+      start: g.tick,
+      density: group.length,
+      denseTicks: 0,
+      delayed: 0
+    }
   }
   return null
 }
@@ -65,11 +81,13 @@ function ongoing(g: Game, i: Incident) {
     nearby(g, i.actor).length >= 2
   )
 }
-export function intervene(g: Game) {
-  const t = g.training,
-    i = t?.incident
-  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없다'
-  const officers = g.people
+export const denseLimit = 9
+export function escortDelayed(i: Incident | null) {
+  return i?.phase === 'mediating' || (i?.phase === 'open' && i.denseTicks >= 30)
+}
+
+function available(g: Game, i: Incident) {
+  return g.people
     .filter(
       a =>
         a.team >= 0 &&
@@ -80,7 +98,29 @@ export function intervene(g: Game) {
         distance(a, i.actor) <= 20
     )
     .sort((a, b) => distance(a, i.actor) - distance(b, i.actor))
-    .slice(0, 2)
+}
+
+export function mediate(g: Game) {
+  const t = g.training,
+    i = t?.incident
+  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없다'
+  const officer = available(g, i)[0]
+  if (!officer) return '현장에 가용 대원 1명이 필요하다'
+  t.confirm = null
+  i.officers = [officer]
+  officer.duty = 'mediator'
+  i.phase = 'mediating'
+  i.mediatingUntil = g.tick + 40
+  i.actor.holdUntil = i.other.holdUntil = i.mediatingUntil
+  signal(g, 'mediate', '현장 대화 중. 후미에서 잠시 대기합니다.')
+  return ''
+}
+
+export function intervene(g: Game) {
+  const t = g.training,
+    i = t?.incident
+  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없다'
+  const officers = available(g, i).slice(0, 2)
   if (officers.length < 2) return '중앙에 가용 대원 2명이 필요하다'
   const next = Math.min(100, t.attention + interventionCost)
   if (next === 100 && t.confirm !== 'incident') {
@@ -137,10 +177,21 @@ function rejoin(g: Game, i: Incident) {
 }
 export function incidentStep(g: Game) {
   const t = g.training!
-  if (t.lesson !== 3 || t.evidence !== 'published' || t.exit === null) return
+  if (t.lesson !== 3) return
   const i = t.incident
   if (!i) {
+    if ((!t.operation && t.evidence !== 'published') || t.exit === null) return
     t.incident = encounter(g)
+    return
+  }
+  if (i.phase === 'mediating') {
+    if (g.tick <= i.mediatingUntil!) return
+    release(g, i)
+    const officer = i.officers[0]
+    officer.duty = undefined
+    g.squads[officer.team].flow = null
+    i.phase = 'resolved'
+    signal(g, 'resolved', '대화로 해소됐습니다. 호송 재개합니다.')
     return
   }
   if (i.phase === 'open') {
@@ -148,7 +199,11 @@ export function incidentStep(g: Game) {
       release(g, i)
       i.phase = 'ended'
       signal(g, 'dispersed', '몸싸움이 멎었습니다.')
+      return
     }
+    i.density = nearby(g, i.actor).length
+    i.denseTicks = i.density >= denseLimit ? i.denseTicks + 1 : 0
+    if (i.denseTicks === 30) signal(g, 'incidentPressure', '밀침 지점 과밀 · 후미 호송 중지')
     return
   }
   if (i.phase === 'approach') {

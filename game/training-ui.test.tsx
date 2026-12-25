@@ -15,6 +15,46 @@ function render(c: Campaign) {
   return renderToStaticMarkup(<App client={c} />)
 }
 
+test('the operation and the archive can both open via briefing or direct play, with retry preserving the mode', () => {
+  const c = client()
+  c.configure('speech', false)
+  for (const mode of ['operation', 'archive'] as const) {
+    c.selectMode(mode)
+    expect(render(c)).toContain('도입·브리핑부터')
+    c.launch(true)
+    expect(c.shell.snapshot().screen).toBe('opening')
+    c.next()
+    expect(c.shell.snapshot().screen).toBe('brief')
+    c.next()
+    expect(c.shell.snapshot().screen).toBe('tactical')
+    expect(!!c.battle.session.game.training?.operation).toBe(mode === 'operation')
+    c.retry()
+    expect(!!c.battle.session.game.training?.operation).toBe(mode === 'operation')
+    c.front()
+    c.launch()
+    expect(c.shell.snapshot().screen).toBe('tactical')
+    expect(render(c)).toContain('06:10')
+    c.front()
+  }
+})
+test('guidance survives restarts, with protection always discoverable and dismissal still visible', () => {
+  const c = client()
+  c.configure('guidance', false)
+  for (const id of [0, 1, 2, 3] as const) {
+    c.train(id)
+    const view = render(c)
+    expect(view).toContain('id="protect"')
+    expect(view).not.toContain('class="guidance"')
+    if (id === 1) expect(view).toContain('서측 호송로 단절')
+    expect(view).not.toContain('data-prompt="true"')
+    expect(c.battle.hud.snapshot().drill?.target).toBe('')
+    if (id === 3) {
+      c.battle.reinforce()
+      expect(c.battle.hud.snapshot().drill?.hint).toContain('경질')
+    }
+    c.front()
+  }
+})
 test('the four drills are directly reachable and do not send new players to the hold mission', () => {
   const c = client()
   const html = render(c)
@@ -42,6 +82,20 @@ test('title to first command and escort gives a live objective in place of the h
   expect(c.battle.session.game.end).toBe('rescued')
   c['draw'](performance.now(), null!, { battle() {} } as unknown as Scene)
   expect(render(c)).toContain('다음 훈련')
+  const first = c.battle.session.game.training!
+  expect(first.stats.exposed).toBeGreaterThan(0)
+  expect(first.stats.minOrg).toBeLessThan(60)
+  c.retry()
+  c.battle.protect()
+  c.battle.tick(40000, performance.now())
+  c.battle.escort(0)
+  c.battle.pick(0)
+  c.battle.deploy(0)
+  c.battle.tick(120000, performance.now())
+  c['draw'](performance.now(), null!, { battle() {} } as unknown as Scene)
+  expect(render(c)).toContain('직전 대비')
+  expect(render(c)).toContain('최저 조직력')
+  expect(render(c)).toContain('노출 0.0초')
   c.front()
 })
 test('restart and lesson change discard old orders, confirmation, selection and evidence', () => {
@@ -203,10 +257,11 @@ test('only one squad at the cleared crossing can record, and publication needs e
   expect(render(c)).not.toContain('id="publish"')
   battle.tick(100, performance.now())
   battle.halt()
-  expect(button(render(c), 'publish')).toContain('disabled')
-  battle.toggle()
   expect(button(render(c), 'publish')).not.toContain('disabled')
   battle.publish()
+  expect(button(render(c), 'publish')).toContain('disabled')
+  expect(battle.session.game.training?.attention).toBe(92)
+  battle.toggle()
   expect(render(c)).toContain('67 → 83')
   expect(render(c)).not.toContain('id="publish"')
   c.front()
@@ -238,8 +293,7 @@ test('the report counts arrivals by actual gate and keeps earlier evacuees separ
     g = b.session.game
   b.escort(2)
   b.deploy(1)
-  while (g.tick < 1200 && !g.end && !g.training!.people.every(p => p.rescueGate === 2))
-    b.tick(100, performance.now())
+  while (g.tick < 1200 && !g.end && !g.training!.people.every(p => p.rescueGate === 2)) b.tick(100, performance.now())
   expect(g.training!.people.every(p => p.rescueGate === 2)).toBe(true)
   expect(g.training?.home).toBe(5)
   expect(g.end).toBeNull()

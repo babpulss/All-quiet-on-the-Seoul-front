@@ -11,7 +11,7 @@ const filmNames = { opening: '기록과 기억', brief: '상황 브리핑', end:
 const captions = { opening: '브리핑으로', brief: '현장으로', end: '작전일지로' }
 const archive = ['cups', 'avenue', 'water', 'crane']
 
-type ClosingLines = Pick<ReturnType<typeof summary>, 'radio' | 'recall'>
+type ClosingLines = Pick<ReturnType<typeof summary>, 'radio' | 'recall'> & { headline?: string }
 
 export function filmView(reel: Reel, time: number, paused: boolean, ending?: ClosingLines) {
   const cue = reel === 'end' ? undefined : atTime(reel === 'opening' ? prologue : brief, time)
@@ -29,7 +29,7 @@ export function filmView(reel: Reel, time: number, paused: boolean, ending?: Clo
     title: cue?.title ?? '',
     credit: cue?.art === 'tv' ? '이후의 인물과 작전은 가상입니다.' : (cue?.credit ?? ''),
     speaker: speaker(line),
-    words: captionAt(line, cue ? time - cue.at : 0)
+    words: part === 'freeze' && !line ? (ending?.headline ?? '') : captionAt(line, cue ? time - cue.at : 0)
   }
 }
 
@@ -64,10 +64,11 @@ export class Film {
     this.ending = this.sheet = undefined
     if (reel === 'end') {
       const result = summary(g)
-      this.ending = { radio: result.radio, recall: result.recall }
-      const image = this.scene.photo(result.shot)
+      this.ending = { radio: result.radio, recall: result.recall, headline: result.title }
+      const image = this.scene.photo(result.shot, g.training?.operation ? g : undefined)
       this.sheet = { report: operationReport(g, result, first), image }
-      const still = result.shot.tick === g.tick ? image : this.scene.photo(g.shots.end!)
+      const still =
+        result.shot.tick === g.tick ? image : this.scene.photo(g.shots.end!, g.training?.operation ? g : undefined)
       this.ctx.drawImage(still, 0, 0)
       void this.sound.effect('gear', 0.68, 11.05, 1.55)
     } else if (reel === 'opening') {

@@ -3,6 +3,17 @@ import { Battle } from './battle'
 import { Sound, voiceForRadio } from './sound'
 import { radioText } from './hud'
 
+test('field-only events signal with the existing short radio effect and no unrelated voice', () => {
+  const sound = new Sound({})
+  const files: string[] = []
+  Object.assign(sound, { effect: (file: string) => files.push(file) })
+  for (const code of ['protect', 'partial', 'covered', 'published', 'altercation', 'mediate', 'handover']) {
+    sound.radio({ code, tick: 1, drill: true, message: '' }, true)
+  }
+  expect(files).toEqual(Array(7).fill('squelch'))
+  sound.dispose()
+})
+
 test('each training broadcast has matching captions, sector and clip from the new field recording', () => {
   const clips = new Set<number>()
   for (const area of [0, 1, 2])

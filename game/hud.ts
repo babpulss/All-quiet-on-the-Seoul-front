@@ -1,3 +1,4 @@
+import { incidentResult } from './assessment'
 import { clock, mmss, summary, firstReport } from './outcome'
 import { areas, endTick, type Game, type Squad } from './world'
 import type { Session } from './controller'
@@ -15,9 +16,10 @@ const seconds = (ticks: number) => Math.ceil(ticks / 10) + '초'
 
 export function squadStatus(s: Squad, g: Game) {
   const sector = s.site >= 0 ? areas[s.site].id + '  ' : ''
-  const guard=g.training?.guard
-  if(guard?.team===s.id)return g.training?.exit!==null?'동행 중':guard.guards.length?'원형 보호':'구조 진입'
-  if(guard?.replacement===s.id)return '인계 중'
+  const guard = g.training?.guard
+  if (guard?.team === s.id)
+    return g.training?.exit !== null ? '동행 중' : guard.guards.length ? '원형 보호' : '구조 진입'
+  if (guard?.replacement === s.id) return '인계 중'
   if (s.blocked) return '진입 막힘'
   if (g.tick === 0 && s.site === 1 && !g.zones[1].held) return sector + '지원 요청'
   if (s.rest)
@@ -25,7 +27,7 @@ export function squadStatus(s: Squad, g: Game) {
   if (s.rally) return sector + '방패 결속'
   if (s.advance) return sector + '일제 반격'
   if (s.moving && s.arrived < 38 && (!s.contact || (s.site >= 0 && s.contactSite !== s.site)))
-    return sector + '이동 ' + s.arrived + '/' + s.members.filter(a=>!a.duty).length
+    return sector + '이동 ' + s.arrived + '/' + s.members.filter(a => !a.duty).length
   if (s.contact) {
     const site = areas[s.contactSite].id + '  '
     if (s.org < 40) return site + '교대 요청'
@@ -38,7 +40,7 @@ export function squadStatus(s: Squad, g: Game) {
 function queue(c: Session, i: number) {
   const q = c.pending[i].move
   if (!q) return ''
-  if(q.kind==='protect')return '원형 보호'
+  if (q.kind === 'protect') return '원형 보호'
   return q.kind === 'place' ? '대열 변경' : q.kind === 'rest' ? '복귀' : areas[q.area].id + ' 지원'
 }
 const busCaption = (c: Session) => {
@@ -168,7 +170,10 @@ export function hudSnapshot(c: Session, f: Focus, previous?: { teams: Team[]; si
     home: g.turned ? '귀가 ' + g.homes + ' / 12명' : '',
     state: plan ? '첫 명령 대기' : running ? '' : c.notice ? '자동 정지' : '일시정지',
     restActive: c.pending[f.selected].move?.kind === 'rest' || s.rest,
-    canUndo: c.escortPlan !== null || selected(f).some(i => !!c.pending[i].move),
+    canUndo:
+      c.busPlan >= 0 ||
+      c.escortPlan !== null ||
+      selected(f).some(i => !!c.pending[i].move || c.actions.some(q => q.squad === null || q.squad === i)),
     busActive: f.busMode || c.busPlan >= 0,
     busMode: f.busMode,
     busUsed: g.bus.used,
@@ -186,23 +191,28 @@ export function goals(g: Game) {
 
 export function operationReport(g: Game, result = summary(g), first = firstReport(g)) {
   const { title, count, away, success, shot } = result
+  const t = g.training?.operation ? g.training : undefined
+  const publication = t?.evidence === 'published' ? '공개' : '미공개'
+  const rescue = t ? [t.home + '/' + t.total + '명', '기록 ' + publication, '주목도 ' + t.attention].join(' · ') : ''
   return {
     title,
     count,
     away,
     capture: clock(shot.tick),
-    tally: report(g),
+    rescue,
+    incident: t?.incident ? incidentResult(t.incident) : '',
+    tally: t
+      ? [success ? '임무 완수' : '임무 미완', count + '곳 확보', rescue, g.turned && '귀가 ' + g.homes + '/12명']
+          .filter(Boolean)
+          .join('  ·  ')
+      : report(g),
     outcome: success ? '임무 완수' : g.end === 'collapse' ? '작전 조기 종료' : '임무 미완',
     endedAt: clock(g.tick),
     held: g.zones.map(z => z.held),
     first,
     goals: goals(g),
     counters: g.fronts.map(f => areas[f.id].id + ' ' + f.counters + '회').join('　'),
-    reason: success
-      ? ''
-      : g.end === 'collapse'
-        ? '세 곳을 모두 잃고 10초가 지났어.'
-        : '교대 시각에 두 곳을 확보하지 못했어.'
+    reason: result.reason
   }
 }
 

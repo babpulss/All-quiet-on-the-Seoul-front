@@ -30,6 +30,21 @@ export function voiceForRadio(e: RadioEvent) {
         : 1
   return { line, priority, clip: voice[line], actor: e.code === 'fatigue' ? '현장' : speaker(line) }
 }
+const fieldCues = new Set([
+  'protect',
+  'partial',
+  'covered',
+  'published',
+  'altercation',
+  'intervene',
+  'handover',
+  'mediate',
+  'resolved',
+  'incidentPressure',
+  'rescued',
+  'exposed',
+  'collapseRisk'
+])
 const effectsOnly = new Set(['counter', 'impact', 'yield', 'relief', 'music', 'wave', 'lull'])
 // A subtitle and its spoken line share the same airtime. A report of
 // equal priority waits for the next opening instead of cutting a word.
@@ -298,6 +313,10 @@ export class Sound {
           this.effect('wave', 0.47, 4.2, 3.2, false, 0, 1, where)
         }
       }
+    }
+    if (fieldCues.has(e.code)) {
+      this.effect('squelch', announce ? 0.25 : 0.13, 0.5, 0.31)
+      return
     }
     if (!announce) return
     const cue = voiceForRadio(e)

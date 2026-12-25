@@ -5,7 +5,7 @@ import { Lifetime } from './lifetime'
 import { journalEntry } from './outcome'
 import { Reports } from './reports'
 import { Radio, voiceForRadio, type Sound } from './sound'
-import { distress, type RadioEvent } from './drill-radio'
+import { dispatchCall, distress, type RadioEvent } from './drill-radio'
 import type { Session } from './controller'
 import type { Signal } from './world'
 
@@ -48,7 +48,8 @@ export class FieldEvents {
     const g = session.game
     const send = (signal: Signal) => {
       if (this.closed) return
-      const event = g.training ? { ...signal, drill: true } : signal
+      const drill = g.training && (!g.training.operation || !!dispatchCall(signal))
+      const event = drill ? { ...signal, drill: true } : signal
       const now = sound.clock()
       const announce = this.channel.accept(event, now, session.speed)
       const audio = this.scope.runSync(Effect.andThen(PubSub.publish(this.bus, { event, announce, now }), this.consume))

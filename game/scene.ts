@@ -214,7 +214,7 @@ export class Scene{
       const px=x+recoil+(guard?0:((p.offset%7)-3)*.87),py=y+(guard?0:((p.offset%5)-2)*1.3)
       if(drill){
         face=(face+7)%8
-        if(p.duty==='guard'||guard&&p.team>=0&&selected.includes(p.team)){
+        if(focus&&(p.duty==='guard'||guard&&p.team>=0&&selected.includes(p.team))){
           c.beginPath();c.ellipse(px,py,11*item.scale,5*item.scale,-.2,0,Math.PI*2)
           c.strokeStyle=p.duty==='guard'?'#8bffe0':'#ffda7cee';c.lineWidth=2;c.stroke()
         }
@@ -224,6 +224,14 @@ export class Scene{
       if(!quiet&&advance<10)this.street.foot(c,p,time,px,py)
       if((p.state==='north'||p.state==='wait')&&role==='march')flags.push(item)
       if(p.injured&&time-p.holdUntil<70&&p.holdUntil>0)this.sprites.draw(c,'medic','act',5,time*100,x+13,y+4,.77*item.scale)
+      if(focus?.flow&&p.state==='north'&&p.reaction&&(p.reactionUntil??0)>time){
+        const turn=p.reaction==='detour'?(p.cell>p.from?1:-1):0
+        const dy=p.reaction==='push'?-1:1
+        c.strokeStyle=p.reaction==='push'?'#ff966d':turn?'#8acbff':'#85f4df'
+        c.lineWidth=3;c.beginPath()
+        c.moveTo(x-5+turn*3,y-44);c.lineTo(x+turn*6,y-44+dy*5)
+        c.lineTo(x+5+turn*3,y-44);c.stroke()
+      }
       if(focus?.flow&&p.state==='return'&&p.turnAt<=time){
         c.beginPath();c.strokeStyle='#ffefb7';c.lineWidth=3
         c.moveTo(x-5,y-50);c.lineTo(x,y-45);c.lineTo(x+5,y-50);c.stroke()
@@ -243,7 +251,7 @@ export class Scene{
     c.imageSmoothingEnabled=false
     c.drawImage(game?.training?(this.city??=nightStreet()):this.bg,0,0)
     this.street.road(c,ambient,quiet,game,focus?.hoverArea)
-    if(game?.training)shieldArc(c,game,shot.tick)
+    if(game?.training&&focus)shieldArc(c,game,shot.tick)
     this.people(c,shot,ambient,quiet,focus,game)
     this.backdrop.draw(c,this.sprites,ambient,game?.training?project:undefined)
     this.street.weather(c,shot,ambient,quiet,game)
@@ -257,9 +265,9 @@ export class Scene{
     overlay(c,session,focus,tick)
     c.restore()
   }
-  photo(shot:Shot){
+  photo(shot:Shot,game?:Game){
     const tile=surface(),c=tile.getContext('2d')!
-    this.field(c,shot,shot.tick,false)
+    this.field(c,shot,shot.tick,false,undefined,game)
     return tile
   }
 }

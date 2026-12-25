@@ -79,6 +79,18 @@ export function Results({ report, image, client }: Sheet & { client: Campaign })
                 <b>{report.first}</b>
               </div>
             )}
+            {report.rescue && (
+              <div>
+                <span>구조 · 보도</span>
+                <b>{report.rescue}</b>
+              </div>
+            )}
+            {report.incident && (
+              <div>
+                <span>밀침 대응</span>
+                <b>{report.incident}</b>
+              </div>
+            )}
             <Goals {...report.goals} />
             {report.away !== null && (
               <div className="line">
@@ -93,7 +105,7 @@ export function Results({ report, image, client }: Sheet & { client: Campaign })
             {report.reason && <p>{report.reason}</p>}
           </div>
           <div id="buttons">
-            <button id="retry" onClick={() => void client.start()} className="primary">
+            <button id="retry" onClick={() => client.retry()} className="primary">
               재도전
             </button>
             <button data-panel="sources" onClick={() => client.open('sources')}>

@@ -64,14 +64,14 @@ function direct(g:Game,s:Squad,c:Move){
   place(s,l,g.tick,c.kind==='rest')
   closeFormation(g,old)
 }
-export function reason(g:Game,c:Command){
+export function reason(g:Game,c:Command,publishing=false){
   if(g.end)return '작전이 끝났어'
   if(c.kind==='escort'){
     const t=g.training
     if(!t||t.lesson===0&&c.area!==0)return '서측으로 호송하라'
     if(t.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '전원 출구 통과'
     if(t.lesson===2&&!t.joined)return '지원 분대를 먼저 합류시켜라'
-    if(t.lesson===3&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하라'
+    if(t.lesson===3&&!t.operation&&!publishing&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하라'
     if(t.lesson===0)return readyToEscort(g)?'':'네 명을 먼저 보호하라'
     if(!t.guard&&closestTeam(g)<0)return '보호할 소대를 배치하라'
     return ''
@@ -241,8 +241,16 @@ export function step(g:Game){
   for(let j=216;j<g.people.length;j++)crowdStep(g,g.people[j])
   if(before<12&&g.homes===12)snapshot(g,'last')
   clash(g);stamina(g);pressure(g);checkZones(g)
-  if(g.training){supportStep(g);if(!g.end){incidentStep(g);rescueStep(g)}return}
+  if(g.training){
+    const t=g.training
+    for(const s of g.squads)t.stats.minOrg=Math.min(t.stats.minOrg,s.org)
+    if(g.crowding.length)t.stats.crowded++
+    supportStep(g)
+    if(!g.end){incidentStep(g);rescueStep(g)}
+    if(!t.operation||g.end)return
+  }
   g.lost=g.zones.some(z=>z.held)?0:g.lost+1
+  if(g.lost===1&&g.training)signal(g,'collapseRisk','전 거점 상실 · 10초 안에 한 곳을 수복하라')
   if(g.lost>=100||g.tick>=endTick){
     g.end=g.lost>=100?'collapse':'time';snapshot(g,'end')
     return

@@ -225,6 +225,15 @@ function spread(g:Game,p:Agent,x:number,y:number,mid:number){
   if(dy&&move(g,p,k+W*dy,delay)||dx&&move(g,p,k+dx,delay))return
   p.face=0;p.wait++
 }
+// A moving column keeps its direction. At the fringe, people can turn
+// around the escort or wait clear of the next rank.
+export function reaction(g:Game,p:Agent) {
+  if((p.reactionUntil??0)>g.tick&&p.reaction)return p.reaction
+  if(p.route>=0)return 'detour'
+  const f=g.fronts[p.goal]
+  if(f.crest>0&&g.tick>=f.crest-38&&g.tick<f.until&&p.rank<31)return 'push'
+  return p.offset%5===0?'push':p.offset%3===0?'detour':'yield'
+}
 export function crowdStep(g:Game,p:Agent){
   if(p.duty||p.state==='gone'||p.state==='choir'||p.state==='rescue'||p.state==='relief')return
   if(p.state==='wait'){
@@ -239,6 +248,10 @@ export function crowdStep(g:Game,p:Agent){
   if(p.launch>g.tick||p.due>g.tick||p.holdUntil>g.tick)return
   const k=p.cell,x=col(k),y=row(k)
   const f=g.fronts[p.goal],mid=areas[p.goal].x
+  if(p.reaction==='detour'&&(p.reactionUntil??0)>g.tick&&g.training?.guard){
+    const dx=x<g.training.guard.x?-1:1
+    if(move(g,p,k+dx,3))return
+  }
   if(f.regroup>g.tick&&p.route<0&&y<47+(p.offset%5)){
     // Yield with the people behind the flag, then reform lower down the street.
     const dx=Math.sign(x+.5-mid)||((p.offset%2)*2-1)

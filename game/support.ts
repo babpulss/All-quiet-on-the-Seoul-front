@@ -13,12 +13,12 @@ export const attentionLevel = (n: number) =>
   n >= 100 ? '경질' : n >= 80 ? '상부 승인' : n >= 60 ? '본부 확인' : n >= 30 ? '현장 취재' : '평시'
 export const waitSeconds = (n: number) => (n >= 100 ? 0 : n >= 80 ? 10 : n >= 60 ? 4 : 0)
 
-export function callError(g: Game, id: number) {
+export function callError(g: Game, id: number, attention = g.training?.attention ?? 0, waiting = false) {
   const t = g.training
   if (!t || t.lesson < 2 || !g.squads[id] || g.end) return '증원 불가'
   if (t.support[id]) return '이미 지원 중인 소대다'
   if (g.squads[id].rest) return '먼저 소대를 배치하라'
-  if (t.attention + 16 >= 80 && t.support.some((s) => s && !s.returning && s.depart > g.tick))
+  if (attention + 16 >= 80 && (waiting || t.support.some((s) => s && !s.returning && s.depart > g.tick)))
     return '이전 지원 분대가 출발할 때까지 대기하라'
   return ''
 }
@@ -88,7 +88,8 @@ function follow(g: Game, s: Support) {
       Math.abs(col(p.cell) - x) <= 11 &&
       Math.abs(row(p.cell) - y) <= 7 &&
       platoon.members.some(
-        (a) => !a.duty && a.due <= g.tick && Math.abs(row(a.cell) - row(p.cell)) + Math.abs(col(a.cell) - col(p.cell)) <= 4
+        (a) =>
+          !a.duty && a.due <= g.tick && Math.abs(row(a.cell) - row(p.cell)) + Math.abs(col(a.cell) - col(p.cell)) <= 4
       )
     ) {
       p.face = 4
@@ -105,14 +106,19 @@ function follow(g: Game, s: Support) {
   if (s.returning && s.people.every((p) => p.state === 'gone')) t.support[s.squad] = null
 }
 
+// Contact drains the host platoon's organisation in stamina().
+export const strength = (org: number) => 0.28 + 0.0072 * org
+
 export function fieldSupport(g: Game, site: number) {
   if (!g.training) return 0
   let n = 0
   for (const s of g.training.support) {
-    if (!s || s.returning || g.squads[s.squad].site !== site) continue
-    n += s.arrived
+    if (!s || s.returning || g.training.recorder === s.squad) continue
+    const platoon = g.squads[s.squad]
+    if (platoon.rest || platoon.site !== site) continue
+    n += s.arrived * strength(platoon.org)
   }
-  return n / 36
+  return n / 54
 }
 
 export function onScene(g: Game, id: number) {
@@ -127,11 +133,18 @@ export function onScene(g: Game, id: number) {
   )
 }
 
-export function startRecord(g: Game, id: number) {
+export function recordError(g: Game, id: number) {
   const t = g.training
   if (!t || t.lesson !== 3 || g.end) return '채증 대상 없음'
   if (t.evidence !== 'open') return '이미 처리 중인 보도다'
   if (!onScene(g, id)) return '중앙을 수복한 뒤 현장 소대를 선택하라'
+  return ''
+}
+
+export function startRecord(g: Game, id: number) {
+  const error = recordError(g, id)
+  if (error) return error
+  const t = g.training!
   t.evidence = 'recording'
   t.recorder = id
   t.recorded = 0

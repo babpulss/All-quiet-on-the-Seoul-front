@@ -1,16 +1,26 @@
 # 서울 전선 이상 없다
 
-**[지휘 훈련 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 서울 세종로 사거리 · PC 브라우저
+**[서울 전선 이상 없다 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · 서울 세종로 사거리 · PC 브라우저
 
-고립된 대원을 직접 감싸고 구호소까지 호송해. 훈련 04에서는 밀침이 발생했을 때 개입 여부를 결정할 수 있어.
+고립된 대원을 직접 감싸고 구호소까지 호송해. 현장에 남은 소대로 거점을 지키고 교대 때까지 귀갓길을 열어 둬.
 
-![중앙에서 고립된 네 명을 감싼 4소대](docs/play/training-field.png)
+**통합 작전 → 바로 지휘**를 누르면 세종로에서 시작해. [플레이 검증](docs/play/operation.md) · [작전 결과](docs/play/operation-result.png)
+
+| 첫 화면 | 임무 |
+| --- | --- |
+| 기초 훈련 | 01~04를 골라 연습해. **단계 안내**를 끄면 상황 경고만 남아. |
+| 통합 작전 · 교대 전야 | 6분 10초 안에 4명 구조와 중앙 기록 공개를 마치고, 밤 아홉 시에 거점 두 곳을 확보해. |
+| 기록 작전 · 세종로 방어선 | 기존 방어 작전이야. 교대 시 거점 두 곳을 확보해. |
+
+두 작전은 **바로 지휘**와 **도입·브리핑부터** 중 고를 수 있어. 04를 끝내면 구조 보고에서 통합 작전으로 이어져.
+
+![통합 작전에서 동측으로 네 명을 호송하는 모습](docs/play/operation-field.png)
 
 [기획서](docs/superpowers/specs/2026-12-24-protective-escort-design.md) · [제작 순서](docs/superpowers/plans/2026-12-24-protective-escort.md) · [실행 검증](docs/play/training.md)
 
 ## 첫 플레이
 
-[게임](https://all-quiet-on-the-seoul-front.pages.dev/)을 열고 과목을 클릭하거나 `←` · `→`로 골라. [현장 브리핑](docs/play/training-briefing.png)을 읽고 **Enter**나 **바로 지휘**로 시작해. 첫 명령을 내릴 때까지 전장은 멈춰 있어.
+기초 훈련에서 과목을 클릭하거나 `←` · `→`로 골라. [현장 브리핑](docs/play/training-briefing.png)을 읽고 **Enter**나 **바로 지휘**로 시작해. 첫 명령을 내릴 때까지 전장은 멈춰 있어.
 
 2.5D 조감에서 대원이나 소대 번호를 누르고 횡단보도를 우클릭해. 해당 거점에 도착한 대원부터 자동으로 교전해. 왼쪽 소대 목록으로 이동 상태를 확인하고, 길이 열리면 현장의 구호소를 눌러 호송해.
 
@@ -21,7 +31,7 @@
 | 03 증원 요청 | 주목도 60 | `2 → Q`로 지원을 요청해. 6명이 합류하면 구호소를 선택해. 가까운 소대가 보호를 맡아. |
 | 04 현장의 기록 | 주목도 92 | 중앙을 되찾고 현장 소대로 `E`를 눌러 8초간 채증해. `P`로 공개하면 주목도가 67로 내려가. 호송 중 밀침이 발생하면 개입 여부를 결정해. |
 
-마지막 대원이 구호소에 도착하면 바로 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. [구조 보고](docs/play/training-report.png)에서 귀환 경로를 확인하고 재시도하거나 다음 브리핑을 열 수 있어.
+기초 훈련은 마지막 대원이 구호소에 도착하면 끝나. 미복귀자가 포위되면 결속이 떨어지고, 결속이 0이면 구조에 실패해. [구조 보고](docs/play/drill-comparison.png)에서 직전 기록, 귀환 경로와 노출 시간을 확인하고 재시도하거나 다음 브리핑을 열 수 있어.
 
 ## 지휘
 
@@ -34,15 +44,15 @@
 | `G` · 고립 대원 우클릭 | 선택 소대에서 최대 16명이 대원을 감싸. 다른 소대에 같은 명령을 내리면 현장에서 인계해. 보호 소대를 먼저 빼면 다시 감쌀 때까지 멈춰. |
 | `Z` · `X` | 서측 · 동측 호송. 첫 훈련에서는 서측만 쓸 수 있어. |
 | `Q` | 선택한 소대에 12명 증원. 주목도 +16. 호출 후 60부터 출발 대기 4초, 80부터 10초, 100이면 경질돼. |
-| `E` · `P` | 중앙 현장의 채증 버튼 · 우측 하단 속보의 기록 공개 버튼. 채증 중 자리를 옮기면 중단돼. |
-| 분리·체포 | 04에서 위험 행동이 이어지는 동안 선택할 수 있어. 대원 2명이 빠지고 주목도가 18 올라. 100이면 한 번 더 확인해. 개입 없이도 구조할 수 있어. |
-| `R` · `F` | 후방 복귀 · 공용 버스 정차 위치 선택 |
-| `Space` · `Backspace` | 정지·재개 · 선택한 소대 명령과 호송 예약 취소 |
+| `E` · `P` | 우측 하단 속보에서 중앙 채증 · 기록 공개. 채증 중 자리를 옮기면 중단돼. |
+| [밀침 대응](docs/play/drill-decision.png) | 04와 통합 작전에서 발생해. 관망 중에 과밀이 계속되면 호송이 지연돼. 대화는 대원 1명과 4초, 분리·체포는 대원 2명과 주목도 18을 써. |
+| `R` · `F` | 후방 복귀 · 공용 버스 정차 위치 선택. 버스가 막은 통로로는 귀가할 수도 없어. |
+| `Space` · `Backspace` | 정지·재개 · 선택한 소대 및 공용 예약 취소. 증원·채증·공개와 사건 대응도 예약할 수 있어. |
 | `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
 
 ## 버전 구분
 
-- [지휘 훈련](https://all-quiet-on-the-seoul-front.pages.dev/)은 `main`에서 개발해. [네 가지 훈련 검증 내역](docs/play/training.md)과 [GitHub 배포 기록(JSON)](https://api.github.com/repos/babpulss/All-quiet-on-the-Seoul-front/deployments?environment=production)에서 진행 상황을 확인할 수 있어.
+- [공개판](https://all-quiet-on-the-seoul-front.pages.dev/)은 `main`에서 빌드한 작전 두 편과 기초 훈련 네 편을 담고 있어. [네 가지 훈련 검증 내역](docs/play/training.md)과 [GitHub 배포 기록(JSON)](https://api.github.com/repos/babpulss/All-quiet-on-the-Seoul-front/deployments?environment=production)에서 진행 상황을 확인할 수 있어.
 - 이전 시간제 방어 작전 ‘잠들지 않는 서울’은 [`769b059`](https://github.com/babpulss/All-quiet-on-the-Seoul-front/tree/769b059)에 보관했어. [이전 작전 검증 내역](docs/play/verification.md#cloudflare-pages-공개-검증)
 
 ## Cloudflare Pages

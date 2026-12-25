@@ -24,9 +24,31 @@ const insignia = [
   'M5 15h9l4-7h12l4 7h9v24H5ZM33 26a9 9 0 1 1-18 0 9 9 0 1 1 18 0M37 20h1'
 ]
 
+const modes = [
+  ['drills', '기초 훈련'],
+  ['operation', '통합 작전'],
+  ['archive', '기록 작전']
+] as const
+const missions = {
+  operation: {
+    name: '교대 전야',
+    skill: '구조 · 보도 대응 · 거점 방어',
+    photo: 'cover',
+    situation: '중앙에 네 명이 고립됐다. 잠시 뒤 노란 옷 일행이 귀가를 시작한다.',
+    objective: '전원을 구하고 기록을 공개하라. 밤 아홉 시에 두 곳을 확보하라'
+  },
+  archive: {
+    name: '세종로 방어선',
+    skill: '기존 방어 시나리오',
+    photo: 'cover',
+    situation: '중앙이 뚫렸다. 가용 병력은 네 소대와 버스 한 대다.',
+    objective: '귀갓길을 열어라. 밤 아홉 시에 두 곳을 확보하라'
+  }
+} as const
+
 export function Title({ client, state, panorama, city }: Props) {
-  const { screen, status, lesson: id, settings } = state
-  const lesson = lessons[id]
+  const { screen, status, lesson: id, settings, mode } = state
+  const lesson = mode === 'drills' ? lessons[id] : missions[mode]
   const lit = lesson.photo === 'cover'
   return (
     <section id="front" hidden={screen !== 'front'} data-still={settings.reduced || undefined}>
@@ -51,9 +73,28 @@ export function Title({ client, state, panorama, city }: Props) {
         </nav>
       </header>
       <section className="brief" aria-label="현장 브리핑">
-        <div key={id} aria-live="polite">
+        <nav className="modes" aria-label="작전 선택">
+          {modes.map(([value, name]) => (
+            <button
+              key={value}
+              id={'mode-' + value}
+              aria-pressed={mode === value}
+              disabled={status === 'voice'}
+              onClick={() => client.selectMode(value)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div key={mode + id} aria-live="polite">
           <div className="trainingNo">
-            지휘 훈련 <b>0{id + 1}</b>
+            {mode === 'drills' ? (
+              <>
+                지휘 훈련 <b>0{id + 1}</b>
+              </>
+            ) : (
+              <b>06:10</b>
+            )}
             <i />
             {lesson.skill}
           </div>
@@ -61,12 +102,27 @@ export function Title({ client, state, panorama, city }: Props) {
           <p>{lesson.situation}</p>
           <strong>{lesson.objective}.</strong>
         </div>
-        <button id="takeCommand" disabled={status !== 'ready'} onClick={() => client.train(id)}>
-          <svg viewBox="0 0 18 20" aria-hidden="true">
-            <path d="M2 1 17 10 2 19Z" stroke="none" fill="currentColor" />
-          </svg>
-          바로 지휘 <kbd>Enter ↵</kbd>
-        </button>
+        <div className="launchMission">
+          <button id="takeCommand" disabled={status !== 'ready'} onClick={() => client.launch()}>
+            <svg viewBox="0 0 18 20" aria-hidden="true">
+              <path d="M2 1 17 10 2 19Z" stroke="none" fill="currentColor" />
+            </svg>
+            바로 지휘 <kbd>Enter ↵</kbd>
+          </button>
+          {mode === 'drills' ? (
+            <button
+              id="guidance"
+              aria-pressed={settings.guidance}
+              onClick={() => client.configure('guidance', !settings.guidance)}
+            >
+              {settings.guidance ? '단계 안내 켜짐' : '자율 지휘 · 안내 꺼짐'}
+            </button>
+          ) : (
+            <button id="withOpening" disabled={status !== 'ready'} onClick={() => client.launch(true)}>
+              도입·브리핑부터
+            </button>
+          )}
+        </div>
         {loading[status] && (
           <div className="loading" role="status">
             {loading[status]}
@@ -76,23 +132,38 @@ export function Title({ client, state, panorama, city }: Props) {
       <div className="shotCredit">
         <b>2008. 06. 10</b>서울 세종로 <i /> 화면 재구성
       </div>
-      <nav className="chapters" aria-label="지휘 훈련 선택">
-        {lessons.map((item, i) => (
-          <button
-            id={'course' + i}
-            key={item.name}
-            aria-pressed={id === i}
-            onClick={() => client.selectLesson(i as Lesson)}
-          >
-            <b>0{i + 1}</b>
-            <span>{item.name}</span>
-            <small>{item.skill}</small>
-            <svg viewBox="0 0 48 48" aria-hidden="true">
-              <path d={insignia[i]} />
-            </svg>
-          </button>
-        ))}
-      </nav>
+      {mode === 'drills' ? (
+        <nav className="chapters" aria-label="지휘 훈련 선택">
+          {lessons.map((item, i) => (
+            <button
+              id={'course' + i}
+              key={item.name}
+              aria-pressed={id === i}
+              onClick={() => client.selectLesson(i as Lesson)}
+            >
+              <b>0{i + 1}</b>
+              <span>{item.name}</span>
+              <small>{item.skill}</small>
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d={insignia[i]} />
+              </svg>
+            </button>
+          ))}
+        </nav>
+      ) : (
+        <ol className="schedule">
+          <li>
+            <time>20:53:50</time>
+            {mode === 'operation' ? '고립 대원 구조 · 중앙 채증' : '중앙 지원 요청'}
+          </li>
+          <li>
+            <time>20:57:30</time>노란 옷 일행 12명 귀가
+          </li>
+          <li>
+            <time>21:00:00</time>교대 · 현장 보고
+          </li>
+        </ol>
+      )}
     </section>
   )
 }

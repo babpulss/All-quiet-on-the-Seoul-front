@@ -114,7 +114,7 @@ test('only the tail turns back, with the advance party still accompanied', () =>
   expect(t.home).toBe(8)
   expect(t.people.filter(p => p.rescueGate === 0)).toHaveLength(2)
 })
-function scene() {
+function scene(side: 0 | 2 = 2) {
   const b = new Battle(new Sound({}))
   b.reset(false, 3)
   const g = b.session.game,
@@ -128,11 +128,42 @@ function scene() {
   b.publish()
   expect(t.attention).toBe(67)
   expect(t.incident).toBeNull()
-  b.escort(2)
+  b.escort(side)
   advance(g, () => !!t.incident, 650)
   expect(t.incident?.phase).toBe('open')
   return { g, t, b }
 }
+test('congestion, dialogue and intervention produce distinct delays and costs at the same incident', () => {
+  for (const choice of ['observe', 'talk', 'intervene']) {
+    const { g, t, b } = scene(0)
+    const event = t.incident!
+    expect(event.density).toBeGreaterThanOrEqual(9)
+    b.halt()
+    if (choice === 'talk') {
+      b.mediate()
+      expect(b.session.actions).toHaveLength(1)
+      b.clearOrders()
+      expect(b.session.actions).toHaveLength(0)
+      b.mediate()
+    }
+    if (choice === 'intervene') b.intervene()
+    expect(event.phase).toBe('open')
+    expect(t.attention).toBe(67)
+    expect(event.officers).toHaveLength(0)
+    b.toggle()
+    expect(event.officers).toHaveLength(choice === 'talk' ? 1 : choice === 'intervene' ? 2 : 0)
+    advance(g, () => !!g.end)
+    expect(g.end).toBe('rescued')
+    expect(event.officers.every(a => !a.duty)).toBe(true)
+    expect(event.phase).toBe(choice === 'talk' ? 'resolved' : choice === 'intervene' ? 'done' : 'ended')
+    expect(t.attention).toBe(choice === 'intervene' ? 85 : 67)
+    if (choice === 'observe') {
+      expect(event.delayed).toBeGreaterThan(40)
+      expect(g.events.some(e => e.code === 'incidentPressure')).toBe(true)
+    } else expect(event.delayed).toBe(choice === 'talk' ? 40 : 0)
+    b.leave()
+  }
+})
 test('a late incident stays behind the departing shields and cannot trap the escort', () => {
   const g = trainingGame(3),
     t = g.training!
@@ -154,6 +185,7 @@ test('the visible altercation can end with no intervention or attention penalty'
   const { g, t, b } = scene()
   advance(g, () => !!g.end)
   expect(t.incident?.phase).toBe('ended')
+  expect(t.incident?.delayed).toBe(0)
   expect(t.attention).toBe(67)
   expect(g.end).toBe('rescued')
   b.leave()

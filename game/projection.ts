@@ -76,6 +76,21 @@ export function markers(g:Game,tick=g.tick,band=defaultBand){
       }
       y=clamp(y,32,height-32)
     } else if(y>band.top&&y<band.bottom)y=band.top&&y<sitePosition(1).y?band.top:band.bottom
+    if(g.training){
+      // Reserve the entire picking rectangle and separate the banners in
+      // both axes. Never shift a banner back under a site label.
+      const clear=(q:Point)=>!points.some(a=>Math.abs(a.x-q.x)<74&&Math.abs(a.y-q.y)<62)
+        &&[0,1,2].every(i=>{
+          const a=pin(i)
+          return Math.abs(a.x-q.x)>=176||Math.abs(a.y-q.y)>=band.bottom-sitePosition(1).y+12
+        })
+      if(clear({x,y})){points.push({x,y});continue}
+      const options=[0,-80,80,-160,160,-240,240].flatMap(dx=>
+        [0,66,-66,132,-132].map(dy=>({x:clamp(x+dx,42,width-42),y:clamp(y+dy,39,height-39)})))
+      const score=(a:Point)=>Math.abs(a.x-x)+1.35*Math.abs(a.y-y)
+      const best=options.filter(clear).reduce<Point|undefined>((a,b)=>!a||score(b)<score(a)?b:a,undefined)
+      if(best){points.push(best);continue}
+    }
     let pos={x,y}
     for(const dx of [0,-64,64,-128,128,-192,192]){
       pos.x=clamp(x+dx,32,width-32)

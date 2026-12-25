@@ -49,6 +49,8 @@
 .attention {--level:var(--order)}
 .critical {--level:var(--danger)}
 .playback {margin-left:auto;gap:4px}
+.playback time small {display:block;font:600 .68em var(--type);margin-top:.12em;white-space:nowrap}
+.playback time.late {color:var(--danger)}
 .playback time {font:600 1.07em var(--mono);margin-right:.7em;color:#cbd1cd}
 .playback #play {background:var(--paper);color:#16191a;font-weight:800;min-width:5.5em}
 .playback #play:hover {background:var(--order)}
@@ -121,7 +123,7 @@
 .training #areas .lost small {color:var(--danger)}
 .fieldOrders {position:absolute;z-index:2;inset:0;pointer-events:none;font-size:clamp(12px,1.02vw,19px)}
 .fieldOrders button {position:absolute;pointer-events:auto;background:#0c181af2;letter-spacing:-.02em;box-shadow:0 3px 10px #0005}
-#protect {translate:-50% -50%;padding:.34em .72em;display:flex;align-items:center;gap:.45em;font-size:1em;font-weight:750;border:1px solid currentColor;color:var(--clear);white-space:nowrap}
+.unitActions #protect {color:var(--clear);border-color:#8ae2bc75}
 #protect[data-prompt] {color:var(--order)}
 .fieldOrders .shelter {
   display:flex;align-items:center;flex-direction:column;gap:3px;translate:-50% -1.45em;
@@ -135,6 +137,7 @@
 }
 .shelter span {margin-top:.36em;border:1px solid currentColor}
 .shelter small {font-weight:740}
+.shelter small[data-risk] {color:var(--danger)}
 #escort0 {flex-direction:column-reverse;translate:-50% calc(-100% + 1.45em)}
 #escort0 span {margin:.1em 0 .35em}
 .fieldOrders .shelter:disabled {color:#c4d0c7;pointer-events:none}
@@ -145,19 +148,16 @@
 .shelter[data-prompt] span,.shelter:hover:enabled span {color:#0c181a;background:var(--order);border-color:var(--order)}
 .shelter[data-prompt] kbd,.shelter:hover:enabled kbd {border-color:#16170e60}
 .shelter[data-prompt] svg {color:var(--order);box-shadow:0 0 0 4px #ffd16a47}
-#intervene {translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:.15em;padding:.5em .9em;color:#fff1d2;border:1px solid var(--danger);background:#261913f5;font-size:1em}
-#intervene strong {color:var(--danger);font-size:1.08em}
-#intervene span {font-size:.94em;font-variant-numeric:tabular-nums}
+#intervene {border:1px solid var(--danger);background:#261913f5;color:var(--danger)}
 #intervene:is(:hover,[data-danger]) {background:#64261a}
-#captureEvidence {
-  left:50%;top:61%;translate:-50%;padding:.6em .82em;
-  display:flex;align-items:center;gap:.48em;font-weight:740;border-color:var(--order);color:var(--order)
-}
-#captureEvidence:disabled {border-color:#c9ced268;color:#ccd1cd}
-#captureEvidence[data-prompt] {background:var(--order);color:#181818}
-#captureEvidence[data-prompt] kbd {border-color:#16170e60}
-#captureEvidence i {position:absolute;bottom:-1px;left:0;height:4px;background:var(--order)}
-#captureEvidence svg {width:1.2em}
+#mediate {color:var(--clear);background:#152923;border:1px solid #8ae2bc87}
+.decision button:disabled {opacity:.75}
+.decision button {justify-content:space-between;font-weight:800}
+.decision button span {color:var(--paper)}
+#captureEvidence {position:relative}
+#captureEvidence:disabled {background:#2e3435;color:#cbd0ce}
+#captureEvidence i {position:absolute;bottom:0;left:0;height:3px;background:var(--order)}
+#captureEvidence:disabled kbd {border-color:var(--line)}
 
 /* The objective and short radio messages leave the central crossing clear. */
 .fieldTask,.fieldRadio,.newswire,.busStops {
@@ -176,6 +176,7 @@
 .fieldRadio .dispatch {font-size:.93em;color:#fff}
 .dispatch svg {color:var(--clear)}
 .fieldRadio .ack {font-size:.86em;color:var(--order)}
+.fieldRadio .fieldAlert {border-left:3px solid var(--order);color:#ffdf9e;font-weight:700}
 .fieldRadio .guidance {border-left:3px solid var(--order);font-size:1.16em;letter-spacing:-.038em;font-weight:760}
 .guidance svg {color:var(--order);stroke-width:3}
 .busStops {top:10%;left:50%;translate:-50%;display:flex;gap:4px;pointer-events:auto}
@@ -216,7 +217,7 @@
 @media(max-width:840px),(max-height:550px) {
   #theatre.training {grid-template-columns:108px minmax(0,1fr);grid-template-rows:44px minmax(0,1fr)}
   .missionHead {gap:6px;padding:0 6px}
-  .missionHead .guide,.playback time,.platoons #lines,.platoons .rosterLink,.unitActions strong {display:none}
+  .missionHead .guide,.platoons #lines,.platoons .rosterLink,.unitActions strong {display:none}
   .platoons {gap:6px;font-size:12px;padding:6px}
   .platoons #teams {gap:3px}
   .platoons #teams button {min-height:42px;padding:.29em .36em .45em .48em;gap:.14em}
@@ -298,6 +299,30 @@
 .masthead button {background:transparent;border:0;font-size:clamp(14px,1.1vw,21px);color:#f0efe9;padding:.56em 0;text-shadow:0 2px 4px #000}
 .masthead .icon {border:1px solid #ffffff52;padding:0;width:2.5em;height:2.5em;background:#0a0d0e4d}
 .masthead button:hover:enabled {color:var(--order);background:transparent}
+.modes {display:flex;align-items:center;gap:1.45em;margin-bottom:clamp(12px,3.6vh,50px)}
+.modes button {padding:.44em .04em;border:none;border-bottom:3px solid transparent;background:transparent;color:#d1d3d0;font-size:clamp(15px,1.32vw,24px);font-weight:750;text-shadow:0 2px 6px #000}
+.modes button[aria-pressed=true] {color:var(--paper);border-color:var(--signal)}
+.modes button:hover:enabled {background:none;color:var(--order)}
+.launchMission {display:flex;align-items:center;gap:1.4em;margin-top:clamp(18px,3.5vh,50px)}
+.launchMission #takeCommand {margin-top:0}
+.launchMission button:not(#takeCommand) {background:#0b0f1099;color:var(--paper);border:1px solid #ffffff50;padding:.79em 1em;font-size:clamp(13px,1.01vw,19px);font-weight:720}
+.launchMission button:not(#takeCommand):hover {border-color:var(--paper)}
+#guidance:before {content:'';display:inline-block;width:.55em;height:.55em;margin-right:.65em;background:var(--order)}
+#guidance[aria-pressed=true]:before {background:var(--clear)}
+.schedule {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);background:#0d1113c9;border-top:1px solid #ffffff51}
+.schedule li {display:grid;align-content:center;gap:.42em;height:clamp(74px,12vh,144px);padding:0 1.4em;border-left:1px solid #ffffff2e;font-size:clamp(14px,1.25vw,24px);font-weight:760}
+.schedule time {font:700 .92em var(--mono);color:var(--order)}
+@media(max-width:700px) {
+  .modes {gap:.95em;margin-bottom:1em}
+  .launchMission {gap:.6em;flex-wrap:wrap}
+  .schedule {grid-template-columns:1fr}
+  .schedule li {height:auto;display:flex;align-items:center;padding:.7em;gap:1em}
+}
+@media(max-height:600px) {
+  .modes {margin-bottom:.55em}
+  .launchMission {margin-top:12px}
+  .schedule li {height:56px}
+}
 .brief {align-self:center;padding-top:2vh;width:fit-content;max-width:80%;text-shadow:0 3px 8px #0006}
 .trainingNo,.shotCredit {display:flex;align-items:center;gap:.75em;font-weight:750;letter-spacing:.01em}
 .trainingNo {font-size:clamp(16px,1.27vw,23px);color:#e3e1d9}
@@ -348,7 +373,7 @@
 .chapters button:hover {background:#353633d9;color:white}
 .chapters button:focus-visible,#takeCommand:focus-visible {outline:2px solid var(--paper);outline-offset:-4px}
 @media(prefers-reduced-motion:no-preference) {
-  #front:not([data-still]) .brief>div:first-child {animation:enterBrief .24s ease-out}
+  #front:not([data-still]) .brief>div[aria-live] {animation:enterBrief .24s ease-out}
   #front:not([data-still]) #reconstruction {animation:readPhoto .4s ease-out}
   @keyframes enterBrief {from {opacity:.25;translate:0 .45em}}
   @keyframes readPhoto {from {opacity:.64}}
@@ -409,9 +434,9 @@
 }
 .debrief dt,.arrivals span {font-weight:650;color:#c1c6c6}
 .debrief dd {font-size:1.72em;font-weight:800;color:var(--paper);margin-top:.22em}
-.arrivals {display:flex;gap:1.5em;margin:1.8vh 0 5vh;align-items:center;font-size:clamp(13px,1vw,19px)}
+.arrivals {display:flex;gap:1.5em;margin:1.45vh 0;align-items:center;font-size:clamp(13px,1vw,19px)}
 .arrivals b {color:var(--clear);font-size:1.1em}
-.debrief footer {display:flex;flex-wrap:wrap;gap:8px;font-size:clamp(14px,1.08vw,20px)}
+.debrief footer {margin-top:3vh;display:flex;flex-wrap:wrap;gap:8px;font-size:clamp(14px,1.08vw,20px)}
 .debrief footer button,.debrief footer .primary {height:clamp(45px,6.2vh,72px);margin:0;padding:0 1.4em;font-size:1em}
 .debrief button:not(.primary) {background:#ffffff0e;color:#eff0ea;border-color:#ffffff40}
 .debrief button:hover:not(.primary) {background:#fff2;border-color:#fffa}

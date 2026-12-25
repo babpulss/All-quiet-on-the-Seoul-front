@@ -138,7 +138,7 @@ export function shieldArc(c:Paint,g:Game,tick:number){
 function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
   const t=g.training!
   const event=t.incident
-  if(event&&['open','approach','escort','returning'].includes(event.phase)){
+  if(event&&['open','mediating','approach','escort','returning'].includes(event.phase)){
     const active=event.phase==='open'
     for(const person of [event.actor,...event.officers]){
       if(person.state==='gone'||person!==event.actor&&!person.duty)continue
@@ -148,8 +148,7 @@ function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
       c.strokeStyle=person===event.actor?orange:amber;c.lineWidth=3;c.stroke()
       if(person!==event.actor)continue
       line(c,p.x,p.y-42,p.x,p.y-63,orange,3)
-      token(c,p.x,p.y-77,active?'밀침':event.phase==='approach'?'분리 중':'인계 중',orange)
-      if(active)line(c,p.x,p.y+10,p.x,p.y+128,'#ff9760cf',2)
+      token(c,p.x,p.y-77,active?'밀침':event.phase==='mediating'?'대화 중':event.phase==='approach'?'분리 중':'인계 중',orange)
     }
   }
   const people=t.people.filter(p=>p.state!=='gone').map(p=>{
@@ -181,12 +180,12 @@ function rescueMarkers(c:Paint,g:Game,tick:number,plan:Session['escortPlan']){
       line(c,x+sign*8,y-58,x,y-50,tint,4)
     }
   }
-  if(t.exit!==null&&t.guard||t.lesson!==0&&t.exit===null){
+  if(t.exit!==null&&t.guard||t.exit===null){
   const tail=t.exit===null?first:people.reduce((a,b)=>t.exit===0?a.worldX>b.worldX?a:b:a.worldX<b.worldX?a:b)
-  const tx=clamp(tail.x,360,1590),ty=tail.y+85
+  const tx=clamp(tail.x,360,1590),ty=clamp(tail.y+63,200,770)
   line(c,tx,ty-16,tail.x,tail.y+10,'#111827',5)
   line(c,tx,ty-16,tail.x,tail.y+10,tint,2)
-  token(c,tx,ty,(t.exit===null?'고립':hot?'정체':!t.guard?.formed?'보호 중':'호송 중')+' '+people.length+'명',tint)
+  token(c,tx,ty,(t.exit===null?(t.guard?.formed?'보호 중':'고립'):hot?'정체':!t.guard?.formed?'보호 중':'호송 중')+' '+people.length+'명',tint)
   }
 
   for(const s of t.support)if(s&&!s.returning&&s.people.length){
