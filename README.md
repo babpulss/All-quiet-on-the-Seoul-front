@@ -1,6 +1,6 @@
 # 서울 전선 이상 없다
 
-**[본편 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · **[세종로 실험실 네 편](https://all-quiet-on-the-seoul-front.pages.dev/lab/)** · PC 브라우저
+**[본편 바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/)** · **[끊어진 선 · 분대 RTS](https://all-quiet-on-the-seoul-front.pages.dev/rts/)** · **[세종로 실험실 네 편](https://all-quiet-on-the-seoul-front.pages.dev/lab/)** · PC 브라우저
 
 고립된 대원을 직접 감싸고 구호소까지 호송해. 현장에 남은 소대로 거점을 지키고 교대 때까지 귀갓길을 열어 둬.
 
@@ -50,6 +50,12 @@
 | `Space` · `Backspace` | 정지·재개 · 선택한 소대 및 공용 예약 취소. 증원·채증·공개와 사건 대응도 예약할 수 있어. |
 | `Esc` · `M` | 조작 취소 또는 메뉴 · 소리 전환 |
 
+## 자유 편성 RTS · 끊어진 선
+
+[바로 플레이](https://all-quiet-on-the-seoul-front.pages.dev/rts/) · [조작법과 로컬 실행](game/rts/README.md)
+
+본편 첫 화면에서 **끊어진 선**을 눌러. 한 블록에서 36명 중 원하는 대원만 골라 우클릭 드래그로 대열을 그려. 비운 자리는 다른 대원이 닿아야 막혀. 인파가 후방으로 돌파하기 전에 횡단보도 양 끝을 방패로 이으면 승리해.
+
 ## 세종로 실험실
 
 [런처](https://all-quiet-on-the-seoul-front.pages.dev/lab/)에서 숫자키 `1`~`4`로 바로 시작해. `?`로 네 편의 조작을 비교할 수 있어. [상세 조작법과 로컬 실행](lab/README.md)
@@ -72,7 +78,7 @@
 
 [Direct Upload 안내](https://developers.cloudflare.com/pages/get-started/direct-upload/)에 따라 대시보드에서 `output/game/Seoul-Front-Cloudflare.zip`을 업로드할 수 있어. 명령줄에서 업로드할 때는 `output/game/cloudflare/` 폴더를 사용해. 서버 코드, API 키, 데이터베이스가 필요 없어.
 
-ZIP 루트에 본편 `index.html`과 `_headers`가 있고 `lab/`에 실험실 런처와 게임 네 편이 있어. `assets/`의 PNG와 MP3는 내용이 바뀌면 파일 이름도 바뀌어. 오프라인용 단일 HTML은 파일당 25 MiB 제한을 넘기 때문에 웹용으로 따로 나눴어.
+ZIP 루트에 본편 `index.html`과 `_headers`가 있고 `rts/`에 끊어진 선, `lab/`에 실험실 런처와 게임 네 편이 있어. `assets/`의 PNG와 MP3는 내용이 바뀌면 파일 이름도 바뀌어. 본편 오프라인용 단일 HTML은 파일당 25 MiB 제한을 넘기 때문에 웹용으로 따로 나눴어.
 
 로컬에서 웹 버전을 확인하려면 저장소 루트에서 다음 명령을 실행하고 브라우저로 [로컬 주소](http://127.0.0.1:5173/)를 열어.
 

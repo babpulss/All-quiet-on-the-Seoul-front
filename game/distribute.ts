@@ -2,11 +2,13 @@ import {dirname,join,resolve} from 'node:path'
 import {copyFile,mkdir,mkdtemp,rename,rm,readFile,stat} from 'node:fs/promises'
 import {pack} from './pack'
 import {buildAll as buildLab,games} from '../lab/build'
+import {build as buildRts,path as rtsPath} from './rts/build'
 
 type Item={path:string,size:number}
 const shareImage='og-image.jpg'
 const labFiles=['lab/index.html',...games.map(game=>'lab/'+game+'/index.html')]
-const pagesFiles=['index.html','_headers',shareImage,...labFiles]
+const rtsFile='rts/index.html'
+const pagesFiles=['index.html','_headers',shareImage,rtsFile,...labFiles]
 export function verifyWebBuild(html:string,listing:Item[]){
   if(listing.length>1000)throw Error('Pages 직접 업로드 한도 1000개 초과')
   const names=new Set(listing.map(it=>it.path))
@@ -47,16 +49,22 @@ async function publishLab(folder:string){
     await copyFile(join(root,path),dest)
   }))
 }
+async function publishRts(folder:string){
+  const dest=join(folder,rtsFile)
+  await Promise.all([buildRts(),mkdir(dirname(dest),{recursive:true})])
+  await copyFile(rtsPath,dest)
+}
 async function web(temp:string){
   const folder=join(temp,'cloudflare')
   await mkdir(folder,{recursive:true})
   await Promise.all([
-    pack(folder),publishLab(folder),
+    pack(folder),publishLab(folder),publishRts(folder),
     copyFile(join(source,'media',shareImage),join(folder,shareImage)),
     Bun.write(join(folder,'_headers'),[
       '/assets/*','  Cache-Control: public, max-age=31536000, immutable',
       '/','  Cache-Control: no-cache','/index.html','  Cache-Control: no-cache',
       '/lab/*','  Cache-Control: no-cache',
+      '/rts/*','  Cache-Control: no-cache',
       '/'+shareImage,'  Cache-Control: no-cache',
       '/*','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer',''
     ].join('\n'))

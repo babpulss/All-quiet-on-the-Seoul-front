@@ -1,0 +1,350 @@
+import { Sprites } from '../../art/units/sprites'
+import { floor, nightStreet } from '../city'
+import { fill, label, line, surface, type Paint } from '../ground'
+import { StreetLight } from '../night'
+import { project } from '../projection'
+import { Street } from '../street'
+import { clamp, sector, type Point } from '../world'
+import { distance, east, west, rear } from './nav'
+import { facing, type Plan } from './orders'
+import { Session } from './session'
+
+const mint = '#68f5cf',
+  orange = '#ff994c',
+  blue = '#88caff',
+  cream = '#f8efd4',
+  ink = '#09141f',
+  red = '#ff695b'
+
+function ring(c: Paint, p: Point, r: number, color: string, w = 2) {
+  c.beginPath()
+  c.ellipse(p.x, p.y, r, r * 0.51, -0.2, 0, Math.PI * 2)
+  c.strokeStyle = color
+  c.lineWidth = w
+  c.stroke()
+}
+function arrow(c: Paint, a: Point, b: Point, color: string) {
+  const angle = Math.atan2(b.y - a.y, b.x - a.x)
+  c.save()
+  c.translate(b.x, b.y)
+  c.rotate(angle)
+  for (const [width, paint] of [
+    [5, ink],
+    [2.3, color]
+  ] as const) {
+    line(c, -distance(a, b), 0, 0, 0, paint, width)
+    for (const k of [-1, 1]) line(c, -7, k * 5, 0, 0, paint, width)
+  }
+  c.restore()
+}
+function tag(c: Paint, p: Point, text: string, color = cream) {
+  const w = text.length * 11 + 18
+  fill(c, p.x - w / 2, p.y - 11, w, 22, '#07111bf2')
+  fill(c, p.x - w / 2, p.y - 11, 2, 22, color)
+  label(c, text, p.x, p.y + 1, 12, color)
+}
+
+export class Field {
+  private lights = new StreetLight()
+  private street = new Street()
+  private tile = nightStreet(true)
+  private c: Paint
+  private ratio = 1
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private ui: Session,
+    private sprites: Sprites
+  ) {
+    this.c = canvas.getContext('2d', { alpha: false })!
+    this.resize()
+  }
+  resize() {
+    const w = Math.max(1, this.canvas.clientWidth),
+      h = Math.max(1, this.canvas.clientHeight)
+    this.ratio = clamp(window.devicePixelRatio || 1, 1, 2)
+    this.canvas.width = Math.round(w * this.ratio)
+    this.canvas.height = Math.round(h * this.ratio)
+    this.ui.camera.resize(w, h)
+  }
+  portrait(id: number) {
+    const tile = surface(106, 134)
+    const c = tile.getContext('2d')!
+    c.imageSmoothingEnabled = false
+    this.sprites.draw(c, 'shield', 'brace', id % 2 ? 4 : 3, 0, 51, 164, 3.1, {
+      shadow: false,
+      frame: [4, 8, 2][id]
+    })
+    return tile.toDataURL()
+  }
+  private ground(t: number) {
+    const c = this.c,
+      g = this.ui.game
+    c.drawImage(this.tile, 0, 0)
+    c.save()
+    c.globalCompositeOperation = 'screen'
+    for (const [i, x] of [42, 78].entries()) {
+      const p = project(x, 37, 4)
+      this.lights.beacon(c, p.x, p.y, t, i ? 'red' : 'blue', i * 2.5)
+      const q = project(x, 33)
+      this.lights.point(c, q.x, q.y, 190, 155, 0.24 + 0.11 * Math.sin(t * 5 + i * 3), i ? 'red' : 'blue')
+    }
+    for (const x of [49, 68]) {
+      const p = project(x, 41)
+      this.lights.point(c, p.x, p.y, 280, 170, 0.15, 'gold')
+    }
+    c.restore()
+    const danger = g.front.danger <= 22
+    const alarm = danger ? red : '#eb997d'
+    for (let i = west; i < east; i += 1.25) floor(c, i, rear, 0.85, 0.15, alarm)
+    floor(c, west, 30, east - west, 6, '#f4b24213')
+    for (const x of [west, east - 0.26]) {
+      floor(c, x, 30, 0.26, 6, '#ffdb73')
+      for (const y of [30, 35.75]) floor(c, x === west ? x : x - 1.65, y, 1.9, 0.25, '#ffdb73')
+    }
+    for (let x = west; x < east; x += 1) floor(c, x, 33, 0.56, 0.08, '#ffeb9d96')
+  }
+  private people(t: number, blend: number, selected: Set<number>) {
+    const c = this.c,
+      g = this.ui.game
+    const actors = [...g.crowd, ...g.officers].map((m) => ({
+      m,
+      ...project(m.oldX + (m.x - m.oldX) * blend, m.oldY + (m.y - m.oldY) * blend)
+    }))
+    // Keep the shields in front of the nearest row's feet, not buried under its heads.
+    actors.sort((a, b) => a.y - b.y + (a.m.team >= 0 ? 18 : 0) - (b.m.team >= 0 ? 18 : 0))
+    for (const { m, x, y, scale } of actors) {
+      const police = m.team >= 0,
+        on = selected.has(m.id)
+      const brace = m.contact > 0 && m.role !== 'march'
+      const moving = m.pace > 0.48
+      const size = scale * (police ? 0.92 : 0.72 + 0.01 * (m.id % 7))
+      const ms = m.steps * 420 + m.id * 97
+      const frame = brace ? Math.round(6 + 4 * Math.sin(t * 9 + m.id * 0.31)) : undefined
+      if (police) {
+        if (on) ring(c, { x, y }, 10 * scale, mint, 1.8)
+        if (m.contact) this.lights.point(c, x, y - 10, 40, 40, 0.3, 'amber')
+      }
+      this.sprites.draw(
+        c,
+        m.role,
+        brace ? 'brace' : moving ? 'move' : 'idle',
+        (m.dir + 7) % 8,
+        ms,
+        x,
+        y,
+        size,
+        { variant: m.id % 6, frame }
+      )
+      if (m.role === 'candle' && m.id % 3 !== 0)
+        this.street.candle(c, x + 5, y - 26 * (size - 1), t * 10, m.id)
+      if (m.role === 'march' && !m.contact) {
+        c.save()
+        c.translate(x, y)
+        c.scale(0.55, 0.55)
+        this.street.flag(c, { id: m.id, rank: Math.floor(m.id / 10) }, 0, 0, t * 10)
+        c.restore()
+      }
+    }
+    for (const { m, x, y, scale } of actors) {
+      if (m.team < 0) continue
+      const on = selected.has(m.id)
+      if (on) {
+        ring(c, { x, y: y - 1 }, 9 * scale, mint + 'bf', 1.3)
+        const h = y - 44 * scale
+        fill(c, x - 4, h - 1, 8, 4, ink)
+        fill(c, x - 3, h, 6, 2, mint)
+      }
+    }
+  }
+  private front() {
+    const c = this.c,
+      cam = this.ui.camera,
+      g = this.ui.game
+    const rearPoint = cam.screen({ x: west - 2.4, y: rear })
+    tag(c, rearPoint, '후방선', g.front.danger <= 22 ? red : '#f1ab96')
+    const goal = cam.screen({ x: east + 3.55, y: 33 })
+    tag(c, goal, '수복선', '#ffdc81')
+    for (const e of g.front.edges) {
+      const a = cam.screen(e.a),
+        b = cam.screen(e.b)
+      const color = e.open ? orange : e.linked ? mint : cream
+      if (e.open) {
+        for (const p of [a, b]) {
+          ring(c, p, 11, ink, 5)
+          ring(c, p, 11, color, 2.5)
+        }
+        if (distance(a, b) > 24) {
+          const x = (a.x + b.x) / 2,
+            y = (a.y + b.y) / 2
+          arrow(c, { x: x + 6, y: y + 13 }, { x: x - 4, y: y - 5 }, orange)
+        }
+        continue
+      }
+      const ay = a.y - 49 * a.scale,
+        by = b.y - 49 * b.scale
+      c.setLineDash(e.linked ? [] : [3, 4])
+      line(c, a.x, ay, b.x, by, '#081526bf', 4)
+      line(c, a.x, ay, b.x, by, color, e.linked ? 2 : 1.4)
+      c.setLineDash([])
+    }
+  }
+  private flow() {
+    if (!this.ui.showFlow) return
+    const c = this.c,
+      cam = this.ui.camera
+    const bins = new Map<number, { x: number; y: number; dx: number; dy: number; n: number }>()
+    for (const m of this.ui.game.crowd) {
+      const key = Math.floor(m.x / 4) * 100 + Math.floor(m.y / 5)
+      const p = bins.get(key) ?? { x: 0, y: 0, dx: 0, dy: 0, n: 0 }
+      p.x += m.x
+      p.y += m.y
+      p.dx += m.x - m.oldX
+      p.dy += m.y - m.oldY
+      p.n++
+      bins.set(key, p)
+    }
+    for (const bin of bins.values()) {
+      const { dx, dy, n } = bin,
+        x = bin.x / n,
+        y = bin.y / n,
+        p = cam.screen({ x, y })
+      const color = n >= 9 ? red : n >= 5 ? orange : blue
+      const norm = Math.hypot(dx, dy)
+      if (norm < n * 0.012) {
+        ring(c, p, 11, color)
+        continue
+      }
+      arrow(c, p, cam.screen({ x: x + (dx / norm) * 1.8, y: y + (dy / norm) * 1.8 }), color)
+    }
+  }
+  private preview(p: Plan) {
+    const c = this.c,
+      ui = this.ui,
+      cam = ui.camera
+    const color = p.valid ? mint : red,
+      n = facing(p.angle)
+    for (const s of p.spots) {
+      const a = cam.screen(ui.game.officers[s.id]),
+        b = cam.screen(s)
+      c.setLineDash([4, 5])
+      if (s.arc) {
+        c.beginPath()
+        c.moveTo(a.x, a.y)
+        for (const q of s.arc) {
+          const v = cam.screen(q)
+          c.lineTo(v.x, v.y)
+        }
+        c.lineWidth = 1.5
+        c.strokeStyle = color + 'cb'
+        c.stroke()
+      } else line(c, a.x, a.y, b.x, b.y, color + '89', 1.3)
+      c.setLineDash([])
+      this.sprites.draw(c, 'shield', 'brace', (sector(n.x, n.y) + 7) % 8, 0, b.x, b.y, 0.86 * b.scale, {
+        frame: 5,
+        shadow: false,
+        opacity: 0.64
+      })
+      ring(c, b, 9 * b.scale, color)
+    }
+    const first = p.spots[0],
+      last = p.spots[p.cols - 1]
+    const mid = { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 }
+    arrow(c, cam.screen(mid), cam.screen({ x: mid.x + n.x * 2.9, y: mid.y + n.y * 2.9 }), color)
+    const d = ui.drag!
+    const desc = p.valid
+      ? d.turn
+        ? '대열 회전'
+        : p.spots.length + '명 · ' + p.cols + '명 폭 · ' + Math.ceil(p.spots.length / p.cols) + '줄'
+      : '배치 불가'
+    tag(c, { x: clamp(d.to.x, 100, cam.w - 100), y: clamp(d.to.y - 48, 18, cam.h - 18) }, desc, color)
+  }
+  private orders(now: number) {
+    const ui = this.ui,
+      c = this.c,
+      cam = ui.camera,
+      d = ui.drag
+    const preview = ui.preview()
+    if (preview) {
+      this.preview(preview)
+      return
+    }
+    if (d?.button === 0) {
+      const { from: a, to: b } = d
+      if (distance(a, b) > 6) {
+        fill(c, a.x, a.y, b.x - a.x, b.y - a.y, '#4cfdc92a')
+        c.strokeStyle = mint
+        c.lineWidth = 1.5
+        c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
+        tag(
+          c,
+          { x: clamp(b.x, 45, cam.w - 45), y: clamp(b.y - 20, 14, cam.h - 14) },
+          ui.selected().length + '명',
+          mint
+        )
+      }
+      return
+    }
+    for (const id of ui.ids) {
+      const m = ui.game.officers[id]
+      let from = cam.screen(m)
+      for (const p of [m.current, ...m.queue]) {
+        const goal = p.spots.find((s) => s.id === id)!
+        const to = cam.screen(goal)
+        if (distance(from, to) > 5) {
+          const color = p === m.current ? mint : orange
+          c.setLineDash([3, 5])
+          line(c, from.x, from.y, to.x, to.y, color + 'a8', 1.3)
+          c.setLineDash([])
+          ring(c, to, 5 * to.scale, color + 'b0', 1.3)
+        }
+        from = to
+      }
+    }
+    for (const { at: p } of ui.handles()) {
+      const hover = distance(p, ui.cursor) < 12
+      c.save()
+      c.translate(p.x, p.y)
+      c.rotate(Math.PI / 4)
+      fill(c, -7, -7, 14, 14, ink)
+      c.strokeStyle = hover ? cream : mint
+      c.lineWidth = 2
+      c.strokeRect(-7, -7, 14, 14)
+      fill(c, -2, -2, 4, 4, hover ? cream : mint)
+      c.restore()
+    }
+    if (ui.flash) {
+      const age = (now - ui.flash.ms) / 480
+      if (age >= 1) ui.flash = null
+      else {
+        c.globalAlpha = 1 - age
+        ring(c, cam.screen(ui.flash.at), 10 + age * 25, mint, 3)
+        c.globalAlpha = 1
+      }
+    }
+  }
+  draw(now: number, t: number, blend: number) {
+    const c = this.c,
+      ui = this.ui,
+      cam = ui.camera
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+    fill(c, 0, 0, cam.w, cam.h, '#08101b')
+    c.imageSmoothingEnabled = false
+    c.save()
+    c.translate(cam.x, cam.y)
+    c.scale(cam.scale, cam.scale)
+    this.ground(t)
+    this.people(t, blend, new Set(ui.selected()))
+    c.restore()
+    this.front()
+    this.flow()
+    if (!ui.game.end) this.orders(now)
+    this.canvas.style.cursor =
+      ui.drag?.button === 1
+        ? 'grabbing'
+        : ui.handles().some((h) => distance(h.at, ui.cursor) < 12)
+          ? 'grab'
+          : ui.pick(ui.cursor) !== -1
+            ? 'pointer'
+            : 'crosshair'
+  }
+}

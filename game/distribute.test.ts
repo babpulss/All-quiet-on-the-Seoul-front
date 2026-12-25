@@ -9,6 +9,7 @@ const labPages=['','01-shield-wall/','02-radio-desk/','03-visor-line/','04-hybri
   .map(path=>'lab/'+path+'index.html')
 const sample=[
   {path:'index.html',size:index.length},{path:'_headers',size:100},
+  {path:'rts/index.html',size:500},
   ...labPages.map(path=>({path,size:500})),
   {path:'og-image.jpg',size:200},{path:'assets/cover-abcd1234abcd1234.png',size:100}
 ]
@@ -18,6 +19,8 @@ test('web builds reject missing, private, oversized and extra files before uploa
   expect(()=>verifyWebBuild(index,sample.slice(1))).toThrow('index.html')
   expect(()=>verifyWebBuild(index,sample.slice(0,-1))).toThrow('cover')
   expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='og-image.jpg'))).toThrow('og-image.jpg')
+  expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='rts/index.html'))).toThrow('rts/index.html')
+  expect(()=>verifyWebBuild(index,[...sample,{path:'rts/main.tsx',size:500}])).toThrow('rts/main.tsx')
   expect(()=>verifyWebBuild(index,[...sample,{path:'source.wav',size:5}])).toThrow('source.wav')
   expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!==labPages[2]))).toThrow(labPages[2])
   expect(()=>verifyWebBuild(index,[...sample,{path:'lab/02-radio-desk/radio.mp3',size:500}])).toThrow('radio.mp3')
@@ -25,6 +28,19 @@ test('web builds reject missing, private, oversized and extra files before uploa
   expect(()=>verifyWebBuild(index,Array(1001).fill(sample[0]))).toThrow('1000')
   expect(()=>verifyWebBuild(index.replace('assets/','https://remote/'),sample)).toThrow('https:')
   expect(()=>verifyWebBuild(index.replace('assets/','../'),sample)).toThrow('..')
+})
+test('the Pages ZIP includes the standalone RTS and its entry on the main screen',async()=>{
+  const zip=join(output,'Seoul-Front-Cloudflare.zip')
+  const [root,game,local,headers]=await Promise.all([
+    readFile(join(output,'cloudflare/index.html'),'utf8'),
+    Bun.$`unzip -p ${zip} rts/index.html`.quiet().text(),
+    readFile(join(import.meta.dir,'rts/index.html'),'utf8'),
+    readFile(join(output,'cloudflare/_headers'),'utf8')
+  ])
+  expect(root.includes('./rts/')).toBeTrue()
+  expect(game===local).toBeTrue()
+  expect(game.slice(0,300)).toContain('끊어진 선')
+  expect(headers).toContain('/rts/*\n  Cache-Control: no-cache')
 })
 test('Pages ZIP includes only the five playable lab pages, identical to the fresh build',async()=>{
   const zip=join(output,'Seoul-Front-Cloudflare.zip')

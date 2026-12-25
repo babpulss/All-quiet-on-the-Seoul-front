@@ -114,7 +114,7 @@ export class Street {
     }
     c.restore()
   }
-  flag(c:Paint,a:Agent,x:number,y:number,t:number){
+  flag(c:Paint,a:Pick<Agent,'id'|'rank'>,x:number,y:number,t:number){
     const version=(a.id+a.rank)%this.banners.length
     const k=t+a.id*1.2
     pennant(c,this.banners[version],x-4,y,k,-8+Math.cos(k*.18)*5)

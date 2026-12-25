@@ -164,7 +164,7 @@ function tree(c: Paint, x: number, y: number, z: number, random: () => number) {
   }
 }
 
-function avenue(c: Paint, r: () => number) {
+function avenue(c: Paint, r: () => number, single = false) {
   fill(c, 0, 0, 1920, 960, '#222b3b')
   // Cross street, along the camera's right axis. The narrow gaps are the
   // two real bus slots in the collision grid.
@@ -189,9 +189,11 @@ function avenue(c: Paint, r: () => number) {
       }
     }
   }
-  for (const { x } of areas) {
-    const { start, end, half } = crossing
-    for (let k = 0; k < 10; k++) floor(c, x - half + 0.35 + k * 1.8, start + 1, 1.15, end - start - 1.6, '#e8e3d473')
+  for (const { x } of single ? [{ x: 60 }] : areas) {
+    const { start, end } = crossing
+    const half = single ? 16 : crossing.half
+    for (let k = 0; k < (single ? 18 : 10); k++)
+      floor(c, x - half + 0.35 + k * 1.8, start + 1, 1.15, end - start - 1.6, '#e8e3d473')
     for (const y of [start, end - 0.42]) floor(c, x - half, y, half * 2, 0.42, '#fff0cf8c')
   }
   for (let i = 0; i < 3800; i++) {
@@ -351,11 +353,11 @@ export function coach(c: Paint, x: number, y: number, horizontal: boolean, lit: 
   }
 }
 
-export function nightStreet() {
+export function nightStreet(single = false) {
   const tile = surface(),
     c = tile.getContext('2d')!,
     r = brush(20080610)
-  avenue(c, r)
+  avenue(c, r, single)
   for (const x of [-20, 69]) {
     floor(c, x, -56, 70, 54, '#454454')
     for (let j = 0; j < 30; j++) floor(c, x, -35 + j * 1.1, 70, 0.06, '#151e33bd')
@@ -380,6 +382,10 @@ export function nightStreet() {
     for (const z of [0.25, 4.28]) facade(c, x, 8.5, 11, 0.12 + z, 0.11, '#eca06b87')
     for (const j of [1.3, 1.7, 2.1]) facade(c, x + 9, 8.5, 1.5, j, 0.16, '#e5d49c8a')
     if (i === 1 || i === 6) sign(c, '서 울', x + 2, 8.5, 1, 5, 2.5, '#dbb895', '#663934')
+  }
+  if (single) {
+    blockStreet(c, r)
+    return tile
   }
   for (const [x, w] of [
     [0, 14],
@@ -420,4 +426,44 @@ export function nightStreet() {
   c.fillStyle = fade
   c.fillRect(0, 0, 1920, 960)
   return tile
+}
+
+// Sidewalks and scenery for the 32-place street between the two vehicles.
+function blockStreet(c: Paint, r: () => number) {
+  for (const x of [-12, 76]) {
+    floor(c, x, 9, 56, 70, '#323644')
+    for (let j = 0; j < 70; j++) floor(c, x, 9 + j, 56, 0.06, '#161e2faf')
+    for (let j = 0; j < 55; j += 2) floor(c, x + j, 9, 0.06, 70, '#1116288f')
+  }
+  for (const x of [43.6, 76]) {
+    block(c, x, 10, 0.4, 43, 0, 0.14, '#a29775', '#433f44', '#524847')
+    for (let j = 10; j < 50; j++) floor(c, x, j, 0.4, 0.58, '#302d35', 0.15)
+  }
+  for (const x of [44.35, 75.46]) floor(c, x, 10, 0.15, 40, '#f9c98e99')
+  for (const x of [10, 86]) {
+    building(c, x, 25, 22, 15, '서울서점', r)
+    building(c, x, 49, 22, 10, '종로사진관', r)
+    building(c, x, 74, 22, 13, '한빛빌딩', r)
+  }
+  for (const x of [37, 80]) {
+    for (const y of [14, 23, 44, 54]) tree(c, x, y, 0, r)
+    for (const y of [19, 41]) streetLamp(c, x, y, x < 60 ? 1 : -1)
+  }
+  for (const x of [34, 83]) divider(c, x, 4, r)
+  for (const x of [42, 78]) coach(c, x, 33, false, true)
+  for (const x of [38.5, 81.5]) {
+    for (const y of [24, 39, 50]) {
+      block(c, x, y, 1.5, 2.5, 0, 1.2, '#63707a', '#222930', '#2a3340')
+      floor(c, x + 0.15, y + 0.16, 1.2, 2.2, '#273145', 1.21)
+    }
+  }
+  for (let j = 0; j < 170; j++) {
+    const x = 44 + r() * 32,
+      y = 10 + r() * 45
+    floor(c, x, y, 0.08 + r() * 0.35, 0.26, j % 5 ? '#ece2c76c' : '#ef6c4368')
+  }
+  for (const x of [39, 78]) {
+    const p = project(x, 29)
+    glow(c, p.x, p.y, 190, 165, x < 60 ? '#355fff54' : '#fe4f2c41')
+  }
 }

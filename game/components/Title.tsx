@@ -86,6 +86,7 @@ export function Title({ client, state, panorama, city }: Props) {
               {name}
             </button>
           ))}
+          {online && <a href="./rts/" aria-label="끊어진 선 · 분대 RTS">끊어진 선 <span aria-hidden="true">↗</span></a>}
           {online && <a href="./lab/" aria-label="세종로 실험실">실험실 <span aria-hidden="true">↗</span></a>}
         </nav>
         <div key={mode + id} aria-live="polite">
