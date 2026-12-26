@@ -3,6 +3,10 @@ import {
   createSim,
   inspectCctvFeed,
   orderPlatoonPosture,
+  orderPlatoonMove,
+  placePlatoonMagnet,
+  requestStatusReport,
+  selectRadioChannel,
   pickupHqCall,
   respondToHqCall,
   stepSim,
@@ -75,4 +79,39 @@ test('refusal pulls the reachable line back, without commanding a silent platoon
   expect(g.platoons[1].posture).toBe('OPEN')
   expect(g.platoons[2].posture).toBe('HOLD')
   expect(g.hqDismissalRisk).toBe(risk + 35)
+})
+
+test('only a received position report or movement acknowledgement changes the desk location', () => {
+  const g = createSim()
+  const start = g.platoons[1].sector
+  const goal = start === 1 ? 2 : 1
+  expect(g.lastReportedSector[1]).toBe(start)
+  expect(g.lastReportedSector[3]).toBeNull()
+  selectRadioChannel(g, 3)
+  expect(g.lastReportedSector[3]).toBe(g.platoons[3].sector)
+  placePlatoonMagnet(g, 1, goal)
+  expect(g.lastReportedSector[1]).toBe(start)
+  expect(g.platoons[1].targetSector).toBeNull()
+  expect(g.lastReportedSector[2]).toBeNull()
+  expect(requestStatusReport(g, 2).success).toBe(true)
+  expect(g.lastReportedSector[2]).toBe(g.platoons[2].sector)
+  g.platoons[1].radioBlackout = true
+  expect(orderPlatoonMove(g, 1, goal)).toBe(false)
+  expect(requestStatusReport(g, 1).success).toBe(false)
+  expect(g.lastReportedSector[1]).toBe(start)
+  g.platoons[1].radioBlackout = false
+  expect(orderPlatoonMove(g, 1, goal)).toBe(true)
+  expect(g.platoons[1].sector).toBe(start)
+  expect(g.lastReportedSector[1]).toBe(goal)
+  expect(requestStatusReport(g, 1).reportedSector).toBe(goal)
+})
+
+test('tuning in plays the buffered location, never a live GPS position', () => {
+  const g = createSim()
+  const atDispatch = g.platoons[3].sector
+  g.platoons[3].sector = atDispatch === 1 ? 2 : 1
+  selectRadioChannel(g, 3)
+  expect(g.lastReportedSector[3]).toBe(atDispatch)
+  requestStatusReport(g, 3)
+  expect(g.lastReportedSector[3]).toBe(g.platoons[3].sector)
 })

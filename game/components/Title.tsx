@@ -7,7 +7,7 @@ const loading = {
   loading: '현장 자료 불러오는 중…',
   voice: '음성 불러오는 중…',
   ready: '',
-  error: '작전 자료를 열 수 없어. 새로고침해 줘.'
+  error: '작전 자료를 불러올 수 없습니다. 페이지를 새로고침하세요.'
 }
 
 type Props = {
@@ -34,14 +34,14 @@ const missions = {
     name: '교대 전야',
     skill: '구조 · 보도 대응 · 거점 방어',
     photo: 'cover',
-    situation: '중앙에 네 명이 고립됐다. 잠시 뒤 노란 옷 일행이 귀가를 시작한다.',
+    situation: '중앙에 네 명이 고립됐습니다. 잠시 뒤 노란 옷 일행이 귀가를 시작합니다.',
     objective: '전원을 구하고 기록을 공개하라. 밤 아홉 시에 두 곳을 확보하라'
   },
   archive: {
     name: '세종로 방어선',
     skill: '기존 방어 시나리오',
     photo: 'cover',
-    situation: '중앙이 뚫렸다. 가용 병력은 네 소대와 버스 한 대다.',
+    situation: '중앙이 뚫렸습니다. 네 소대와 버스 한 대를 투입할 수 있습니다.',
     objective: '귀갓길을 열어라. 밤 아홉 시에 두 곳을 확보하라'
   }
 } as const

@@ -33,4 +33,10 @@ test('a marquee across only helmet tops still finds the visible back row', () =>
   c.resize(1500, 696)
   const ids = box(g, c, { x: 609, y: 186 }, { x: 674, y: 193 })
   expect(ids).toEqual([30, 31, 32])
+  g.officers[31].contact = 1
+  const a = { x: 609, y: 186 }, b = { x: 674, y: 193 }
+  expect(box(g, c, b, a)).toEqual([30, 32])
+  expect(box(g, c, b, a, true)).toEqual(ids)
+  g.officers[30].contact = g.officers[32].contact = 1
+  expect(box(g, c, a, b)).toEqual(ids)
 })

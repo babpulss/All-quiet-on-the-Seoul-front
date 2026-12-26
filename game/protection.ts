@@ -121,12 +121,12 @@ export function placeEscort(g: Game) {
   outward(r)
 }
 
-export function closestTeam(g: Game) {
+export function closestTeam(g: Game, candidates?: readonly number[]) {
   const people = remaining(g)
   let best = -1,
     score = Infinity
   for (const s of g.squads) {
-    if (s.rest) continue
+    if (candidates ? !candidates.includes(s.id) : s.rest) continue
     const costs = s.members
       .filter(p => !p.duty && !p.injured && p.role !== 'chief')
       .map(p => Math.min(...people.map(q => distance(p, col(q.cell), row(q.cell)))))

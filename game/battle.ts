@@ -1,4 +1,4 @@
-import { fieldOrder, type FieldAction } from './field-plan'
+import { fieldOrder, fieldSquad, type FieldAction } from './field-plan'
 import type { Mission, ExitSite } from './training'
 import { Sound, soundscape } from './sound'
 import { areas, type Point, type Line } from './world'
@@ -170,8 +170,9 @@ export class Battle {
       const { game: g, phase } = this.session
       if (!g.training || phase === 'finished') return
       const personal = action === 'call' || action === 'record'
-      if (personal && this.focus.group) return this.toastFor('한 소대를 선택하라')
-      const error = fieldOrder(this.session, action, this.focus.selected)
+      const squad = personal ? fieldSquad(this.session, this.focus, action) : this.focus.selected
+      const error = fieldOrder(this.session, action, squad)
+      if (personal && (!error || (action === 'call' && g.training.confirm === squad))) this.focusSquad(squad)
       if (error) return this.toastFor(error)
       this.resetPointer()
       const label = {
@@ -203,9 +204,17 @@ export class Battle {
     this.trainingAction('intervene')
   }
 
+  private focusSquad(squad: number) {
+    this.focus.selected = squad
+    this.focus.group = undefined
+  }
+
   protect() {
-    if (this.focus.group) return this.toastFor('한 소대를 선택하라')
-    this.send({ kind: 'protect', squad: this.focus.selected })
+    this.submit(() => {
+      const squad = fieldSquad(this.session, this.focus, 'protect')
+      if (squad < 0) return this.toastFor('선택한 소대는 지금 보호할 수 없습니다')
+      this.apply({ kind: 'protect', squad })
+    })
   }
 
   escort(area: ExitSite) {
@@ -213,7 +222,7 @@ export class Battle {
   }
 
   deploy(area: number) {
-    if (this.focus.busMode) return this.toastFor('점선 안이나 정차 위치를 눌러')
+    if (this.focus.busMode) return this.toastFor('점선 안이나 정차 위치를 누르세요')
     this.groupOrder(selected(this.focus).map(squad => ({ kind: 'support', squad, area })))
   }
 
@@ -256,6 +265,7 @@ export class Battle {
     this.resetPointer()
     if (this.session.phase === 'plan') this.resume()
     if (command.kind === 'protect') {
+      this.focusSquad(command.squad)
       this.ordered = true
       return this.toastFor(command.squad + 1 + '소대 · 원형 보호' + (this.session.phase === 'pause' ? ' 예약' : ''))
     }
@@ -296,7 +306,7 @@ export class Battle {
   }
   chooseBus() {
     if (this.session.game.bus.used) {
-      this.toastFor('지원 버스가 이미 출발했어')
+      this.toastFor('지원 버스가 이미 출발했습니다')
       return
     }
     if (this.session.busPlan >= 0 || this.session.game.bus.slot >= 0) {

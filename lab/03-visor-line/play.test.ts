@@ -102,6 +102,7 @@ test('normal keyboard reactions can save the whole line across all 180 seconds',
     outcome: 'survived_bus', newspaperKind: 'heroic_rescue', survivedSeconds: STORY_DURATION_SEC,
     rescuedCount: 4, failedRescueCount: 0, taejunStrikes: 0, minsuSeparated: false, retreatSteps: 5,
   });
+  expect(story.callout).toMatchObject({ speaker: '소대장', voice: 'home', text: '방석모 벗어.' });
   expect(story.minsu.savedCount).toBeGreaterThan(1);
   expect(story.taejun.savedCount).toBeGreaterThan(1);
   expect(story.stats.flatHitCount).toBe(0);

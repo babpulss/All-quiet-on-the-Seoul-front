@@ -379,7 +379,7 @@ export function portrait(canvas: HTMLCanvasElement, officer: Officer, dawn = fal
   canvas.height = 36;
   const g = canvas.getContext('2d')!;
   const id = Number(officer.id.slice(1));
-  const vest = officer.role === '구호병' ? '#68d9a5' : officer.rank === '수경' ? '#f6c96c' : '#7cbabc';
+  const vest = officer.role === '구호조' ? '#68d9a5' : officer.rank === '수경' ? '#f6c96c' : '#7cbabc';
   const tone = ['#d78b66', '#e6a17b', '#bd7755', '#efac81'][id % 4];
   const shade = ['#945345', '#b87759', '#91513f', '#c48062'][id % 4];
   const skin = ['#ffc899', '#f7bf93', '#e69d75', '#ffce9a'][id % 4];
@@ -467,7 +467,7 @@ export function portrait(canvas: HTMLCanvasElement, officer: Officer, dawn = fal
   r('#7cb5c1', 6, 13, 6, 1);
   r(vest, 16, 7, 4, 4);
   r('#fdf3c9', 15, 7, 6, 1);
-  if (officer.role === '구호병') {
+  if (officer.role === '구호조') {
     r('#e4faee', 17, 6, 2, 5);
     r('#e4faee', 15, 8, 6, 1);
   }

@@ -29,7 +29,7 @@ export function Briefing({ client }: { client: Campaign }) {
           <p>
             2008년 6월 10일 서울의 대규모 촛불집회는
             <br />
-            전반적으로 비폭력 속에 마무리됐다.
+            전반적으로 비폭력 속에 마무리됐습니다.
           </p>
           <a id="mbc" href={sources[5].url} rel="noopener noreferrer" target="_blank">
             MBC 뉴스데스크 · 2008. 06. 11. ↗

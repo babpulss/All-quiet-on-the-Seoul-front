@@ -46,6 +46,24 @@ export function officer(c: Paint, left: boolean, active: boolean) {
 
   c.save();
   if (!left) c.scale(-1, 1);
+  if (left && active) {
+    // Far forearm rises behind the shoulder. The grip stays clear of the visor.
+    panel(c, 'M78 95 L106 -5 L143 -14 L134 101 Q130 132 102 123Z', plateLight, '#566d81');
+    c.save();
+    c.translate(124, -20);
+    c.rotate(.23);
+    plate(c, -8, -141, 16, 173, 7, '#090f18');
+    plate(c, -6, -138, 3, 109, 1, '#547082');
+    plate(c, 5, -136, 2, 108, 1, '#c98068');
+    plate(c, -13, -28, 26, 6, 2, '#263744');
+    panel(c, 'M-19 -18 L11 -20 Q23 -17 22 -2 L17 18 L-13 20 L-24 3Z', '#0a1827', '#5e7381');
+    for (let i = 0; i < 4; i++) {
+      plate(c, -11, -18 + 8 * i, 28, 7, 3, '#263949');
+      plate(c, -10, -18 + 8 * i, 20, 1.6, 1, '#587183');
+    }
+    panel(c, 'M-21 -4 Q-18 -22 0 -15 L7 -9 L-6 -1 L-11 11Z', '#172636', '#476377');
+    c.restore();
+  }
   panel(c, 'M-126 46 Q-89 3 -63 -3 L-45 -29 L66 -17 L73 8 Q113 25 118 78 L127 271 H-128Z', plateLight, '#435366');
   panel(c, 'M-112 32 L46 49 L32 240 H-120Z', '#090f1a');
   panel(c, 'M-110 58 L39 71 L38 80 L-110 67Z', '#d3e6c9');

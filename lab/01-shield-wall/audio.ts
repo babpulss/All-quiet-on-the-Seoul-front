@@ -1,9 +1,13 @@
+import { FieldVoices } from '../field-voices';
+import type { FieldCue } from '../field-lines';
 import type { SoundEvent } from './types';
 
 export class ProceduralAudio {
+  private voices?: FieldVoices;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private windowFilter?: BiquadFilterNode;
   private rainFilter: BiquadFilterNode | null = null;
   private busEngineOsc: OscillatorNode | null = null;
   private busEngineGain: GainNode | null = null;
@@ -29,6 +33,7 @@ export class ProceduralAudio {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : 0.65;
       this.masterGain.connect(this.ctx.destination);
+      this.voices = new FieldVoices(this.ctx, this.masterGain);
 
       this.ambientGain = this.ctx.createGain();
       this.ambientGain.gain.value = 0.45;
@@ -47,6 +52,7 @@ export class ProceduralAudio {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    if (this.muted) this.silenceVoices();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.65, this.ctx.currentTime, 0.04);
     }
@@ -75,6 +81,10 @@ export class ProceduralAudio {
     if (!noiseBuffer) return;
 
     // Continuous rain loop
+    this.windowFilter = this.ctx.createBiquadFilter();
+    this.windowFilter.type = 'lowpass';
+    this.windowFilter.frequency.value = 380;
+    this.windowFilter.connect(this.ambientGain);
     const rainSource = this.ctx.createBufferSource();
     rainSource.buffer = noiseBuffer;
     rainSource.loop = true;
@@ -89,7 +99,7 @@ export class ProceduralAudio {
 
     rainSource.connect(this.rainFilter);
     this.rainFilter.connect(rainGain);
-    rainGain.connect(this.ambientGain);
+    rainGain.connect(this.windowFilter);
     rainSource.start();
 
     // Crowd swell layer (filtered noise)
@@ -107,7 +117,7 @@ export class ProceduralAudio {
 
     crowdSource.connect(this.crowdOsc);
     this.crowdOsc.connect(this.crowdGain);
-    this.crowdGain.connect(this.ambientGain);
+    this.crowdGain.connect(this.windowFilter);
     crowdSource.start();
 
     // Bus diesel engine low idle rumble (~46Hz + 92Hz harmonic)
@@ -141,6 +151,8 @@ export class ProceduralAudio {
     if (!this.ctx || !this.initialized) return;
     const now = this.ctx.currentTime;
 
+    this.ambientGain?.gain.setTargetAtTime(0.45, now, 0.12);
+    this.windowFilter?.frequency.setTargetAtTime(mode === 'bus' ? 380 : 13000, now, 0.12);
     if (mode === 'bus') {
       // Inside iron-mesh bus: muffled rain, audible diesel engine, distant muffled crowd
       this.rainFilter?.frequency.setTargetAtTime(480, now, 0.25);
@@ -161,6 +173,15 @@ export class ProceduralAudio {
     }
   }
 
+  public speak(cue: FieldCue) {
+    if (cue === 'home' && this.ctx) this.ambientGain?.gain.setTargetAtTime(0.03, this.ctx.currentTime, 0.5);
+    if (!this.muted) void this.voices?.play(cue);
+  }
+
+  public silenceVoices() {
+    this.voices?.stop();
+  }
+
   public consumeEvents(events: SoundEvent[]): void {
     if (events.length === 0) return;
     if (!this.initialized || !this.ctx || this.muted) {
@@ -175,6 +196,7 @@ export class ProceduralAudio {
         shieldHitsPlayed++;
       }
       this.playEvent(ev);
+      if (ev.voice) this.speak(ev.voice);
     }
     events.length = 0;
   }

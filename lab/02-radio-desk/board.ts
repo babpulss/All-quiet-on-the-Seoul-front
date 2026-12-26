@@ -174,10 +174,11 @@ export function mountBoard(
   function place(zone: Target) {
     if (!active) return
     if (zone === 'RETRACTED' && active.id !== 'bus') {
-      msg.textContent = '차벽 자석만 철수 위치에 표시할 수 있어'
+      msg.textContent = '철수 위치에는 차벽 자석만 놓을 수 있습니다'
       return
     }
     assignments.set(active, zone)
+    if (active.id === 'p' + g.activeRadioChannel && typeof zone === 'number') pick(zone)
     select()
     arrange()
     click()
@@ -194,7 +195,7 @@ export function mountBoard(
     b.onclick = () => {
       if (active) return place(id)
       if (id === 'RETRACTED') {
-        msg.textContent = '차벽을 회수했다면 여기에 차벽 자석을 놓아'
+        msg.textContent = '차벽을 회수했다면 여기에 차벽 자석을 놓으세요'
         return
       }
       pick(id)

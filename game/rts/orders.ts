@@ -74,6 +74,12 @@ function match(people: Spot[], targets: Spot[]) {
   }
   for (let j = 1; j <= n; j++) targets[j - 1].id = people[p[j] - 1].id
 }
+// Dragging either way draws the same front. Only an explicit pivot can turn its back to the crowd.
+function lineAngle(a: Point, b: Point) {
+  if (a.x === b.x) return a.y === b.y ? 0 : Math.PI / 2
+  return a.x < b.x ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(a.y - b.y, a.x - b.x)
+}
+
 export function deploy(members: Officer[], a: Point, b?: Point, append = false): Plan {
   const old = whole(members, append)
   if (!b && old) {
@@ -83,7 +89,7 @@ export function deploy(members: Officer[], a: Point, b?: Point, append = false):
   }
   const n = members.length
   const cols = b ? clamp(Math.round(distance(a, b) / spacing), 1, n) : Math.min(6, n)
-  const angle = b ? Math.atan2(b.y - a.y, b.x - a.x) : 0
+  const angle = b ? lineAngle(a, b) : 0
   const mid = b ? mean([a, b]) : { x: a.x, y: a.y + ((Math.ceil(n / cols) - 1) * spacing) / 2 }
   const result = line(
     members.map((m) => m.id),

@@ -54,15 +54,15 @@ const names = ['종로', '세종로', '광화문'];
 const locations = ['종로 4번 출구', '세종로 횡단보도', '광화문 차벽'];
 const tasks = ['시민 4명 구조', '고립 대원 3명 구조', '시민 2명 구조 · 90초 사수'];
 const briefing = [
-  '지하철 셔터가 내려오고 있다. 인파에 갇힌 시민을 한 명씩 방패 안으로 데려와라.',
-  '1분대 선두가 끊겼다. 세 명을 데리고 아래쪽 버스 승차선까지 뒷걸음으로 돌아와라.',
-  '교대까지 90초. 두 사람을 구조하고 노란 방어선 위에서 버텨라. 5초 넘게 밀리면 철수한다.',
+  '지하철 셔터가 내려오고 있습니다. 인파에 갇힌 시민을 한 명씩 방패 안으로 데려오세요.',
+  '1분대 선두가 고립됐습니다. 세 명과 함께 아래쪽 버스 승차선까지 뒷걸음으로 복귀하세요.',
+  '교대까지 90초. 두 사람을 구조하고 노란 선 위에서 버티세요. 5초 넘게 밀리면 철수합니다.',
 ];
 const outcomeTips = {
-  defeat_cohesion: '앞줄의 빈자리는 Q로 채워. 한꺼번에 밀려올 땐 우클릭으로 버텨.',
-  defeat_crush: '마우스를 분대 위쪽 대각선에 두면 인파가 옆으로 빠져. 20~55°를 유지해.',
-  defeat_berserk: '대원이 붉게 빛나면 E로 제지해. 분노가 차기 전에 Q로 교대해도 돼.',
-  defeat_line: '노란 선 아래에 5초 넘게 머물면 안 돼. W로 다시 전진해.',
+  defeat_cohesion: 'Q로 앞줄의 빈자리를 채우세요. 인파가 몰릴 때는 우클릭으로 버티세요.',
+  defeat_crush: '마우스를 분대 위쪽 대각선에 두고 20~55°를 유지하면 인파가 옆으로 빠집니다.',
+  defeat_berserk: '대원이 붉게 빛나면 E로 제지하세요. 분노가 차기 전에 Q로 교대할 수도 있습니다.',
+  defeat_line: '노란 선 아래로 밀리면 5초 안에 W로 전진하세요.',
 };
 const logLine = (value: string) => {
   $('bus-note').textContent = value;
@@ -79,7 +79,7 @@ const status = (o: Officer) => {
   if (o.stamina < 20) return '탈진';
   return '';
 };
-const job = (o: Officer) => (o.role === '채증/무전병' ? '무전병' : o.role === '고참방패' ? '고참' : o.role);
+const job = (o: Officer) => (o.role === '고참방패' ? '고참' : o.role);
 const stats = (o: Officer) =>
   '체력 ' +
   Math.round(o.stamina) +
@@ -142,7 +142,7 @@ function seat(row: 0 | 1, col: number, readonly = false) {
   const role = job(o);
   const detail = empty ? status(o) : stats(o) + ' · ' + o.bio;
   const tone =
-    o.role === '구호병' ? 'medic' : o.role === '말년' ? 'veteran' : o.role === '채증/무전병' ? 'radio' : '';
+    o.role === '구호조' ? 'medic' : o.role === '말년' ? 'veteran' : o.role === '채증조' ? 'radio' : '';
   const badge = o.rage >= o.fear ? ['분노', o.rage, 'anger'] : ['공포', o.fear, 'fear'];
   return `
     <button class="seat ${tone} ${empty ? 'empty' : ''}" data-slot="${row},${col}" aria-pressed="${selected}"
@@ -190,10 +190,10 @@ function renderBus(stage: HTMLElement) {
   const person = selected && !isAbsent(selected) ? selected : null;
   const pending = state.pendingDisciplinary;
   const frontHelp = !isMedicActiveInRear(state.formation)
-    ? '구호병이 후열에 있어야 처치가 빨라져.'
+    ? '구호조를 후열에 배치하면 처치가 빨라집니다.'
     : !isRecorderActiveInRear(state.formation)
-      ? '무전병이 후열에 있어야 인파 경보가 빨라져.'
-      : '후열 구호병은 응급처치, 무전병은 인파 경보를 앞당겨.';
+      ? '채증조를 후열에 배치하면 인파 경보가 빨라집니다.'
+      : '후열 구호조는 응급처치, 채증조는 인파 경보를 앞당깁니다.';
   const actions = [
     ['calm_rookie', 'calm', '호흡 맞추기', '공포 −45'],
     ['warn_senior', 'warn', '개별 면담', '분노 −45'],
@@ -204,12 +204,12 @@ function renderBus(stage: HTMLElement) {
   if (selected && selectedBusSlot) {
     const calm = hasAdjacentMalnyeon(state.formation, selectedBusSlot.row, selectedBusSlot.col);
     footnote = isAbsent(selected)
-      ? selected.name + ' · ' + status(selected) + ' · 다른 대원으로 빈자리를 채울 수 있어.'
+      ? selected.name + ' · ' + status(selected) + ' · 다른 대원으로 빈자리를 채울 수 있습니다.'
       : selected.name + '   /   ' + stats(selected) + (calm ? '   ·   말년 옆에서 공포 감소' : '');
   } else if (state.commandDelaySec) {
-    footnote = '감찰 보고 여파로 이번 출동의 지시가 0.26초 늦게 전달돼.';
+    footnote = '감찰 보고로 이번 출동의 지시가 0.26초 늦게 전달됩니다.';
   } else if (state.disciplinaryWarnings) {
-    footnote = '감찰 경고 1회 · 또 묵인하면 지휘권을 잃어.';
+    footnote = '감찰 경고 1회 · 다시 묵인하면 지휘권을 잃습니다.';
   }
   stage.innerHTML = `
     <section class="cabin">
@@ -244,7 +244,7 @@ function renderBus(stage: HTMLElement) {
           ? `
         <section class="prep incident">
           <h2>감찰 무전</h2>
-          <p>${pending.officerName}의 방패 가격 장면이 찍혔어.</p>
+          <p>${pending.officerName} 대원이 방패로 가격한 장면이 촬영됐습니다.</p>
           <button id="btn-dilemma-report">감찰 보고 <small>영창 · 다음 출동 지시 0.26초 지연</small></button>
           <button id="btn-dilemma-cover">묵인 <small>감찰 경고 +1 · 누적 2회 해임</small></button>
         </section>`
@@ -253,7 +253,7 @@ function renderBus(stage: HTMLElement) {
           <div class="labelled"><h2>출동 전 정비</h2>
             <div class="tokens">${Array.from({ length: 3 }, (_, i) => `<i class="${ap > i ? 'live' : ''}"></i>`).join('')} ${ap}회 남음</div>
           </div>
-          <p>${person ? person.name + ' 선택 · 다시 누르면 해제' : ap ? '대원을 고르지 않으면 필요한 사람부터 정비해.' : '정비 완료'}</p>
+          <p>${person ? person.name + ' 선택 · 다시 누르면 해제' : ap ? '선택하지 않으면 정비가 필요한 대원부터 배정합니다.' : '정비 완료'}</p>
           <div class="supplies">${actions
             .map(
               ([type, sign, label, desc]) => `
@@ -379,6 +379,8 @@ function updateFieldHud(f: FieldState) {
   };
   if (f.outOfBoundsTimer > 0 && f.fy > 548)
     cue('방어선 이탈', 'W로 전진 · ' + (5 - f.outOfBoundsTimer).toFixed(1) + '초 남음', 'urgent');
+  else if (urgent?.berserkWarning)
+    cue(urgent.name + ' 폭주 직전 · ' + urgent.berserkWarningTimer.toFixed(1) + '초', 'E로 제지', 'urgent');
   else if (urgent) cue(urgent.name + ' ' + status(urgent), 'E로 진정시키거나 Q로 교대', 'urgent');
   else if (f.surgeTelegraphTimer > 0)
     cue(
@@ -465,17 +467,17 @@ function renderResult(stage: HTMLElement) {
   const image = snapshots[f.missionIndex];
   const tip = win
     ? f.missionIndex === 0
-      ? '셔터가 닫히기 전에 마지막 한 사람을 빼냈다.'
-      : '교차로를 건넌 세 사람이 버스에 올랐다.'
+      ? '셔터가 닫히기 전에 마지막 한 사람을 구조했습니다.'
+      : '교차로를 건넌 세 사람이 버스에 올랐습니다.'
     : outcomeTips[f.outcome as keyof typeof outcomeTips];
   stage.innerHTML = `<section class="report">
     <div class="report-picture">${image ? photo(f.missionIndex) : '<canvas id="last-frame"></canvas>'}</div>
     <div>
       <div class="eyebrow">${MISSIONS[f.missionIndex].timeLabel} · ${locations[f.missionIndex]}</div>
-      <h1>${win ? ['시민 네 명을 구했다', '1분대와 함께 복귀', '교대 부대 도착'][f.missionIndex] : '출동 중단'}</h1>
-      ${win ? '' : `<h3 class="danger">${f.outcomeReason}</h3>`}<p>${f.missionIndex === 2 && win ? '광화문에 교대 부대가 도착했다.' : tip}</p>
+      <h1>${win ? ['시민 네 명 구조', '1분대와 함께 복귀', '교대 부대 도착'][f.missionIndex] : '출동 중단'}</h1>
+      ${win ? '' : `<h3 class="danger">${f.outcomeReason}</h3>`}<p>${f.missionIndex === 2 && win ? '광화문에 교대 부대가 도착했습니다.' : tip}</p>
       ${win && lost.length ? `<p class="amber">${lost.map((o) => o.name).join(', ')} 부상 후송</p>` : ''}
-      ${state.pendingDisciplinary && win ? `<p class="amber">${state.pendingDisciplinary.officerName}의 대열 이탈을 보고해야 해.</p>` : ''}
+      ${state.pendingDisciplinary && win ? `<p class="amber">${state.pendingDisciplinary.officerName}의 대열 이탈을 보고해야 합니다.</p>` : ''}
       <div class="choices">
         <button id="btn-result-next" class="primary">${win ? '버스 복귀' : '다시 도전'} <span>Enter ${icon('enter')}</span></button>
         ${win ? '' : '<button id="btn-reboard">버스에서 재편성</button>'}
@@ -488,6 +490,7 @@ function renderResult(stage: HTMLElement) {
 function renderEnding(stage: HTMLElement) {
   const absent = state.formation.flat().filter(isAbsent);
   const dismissed = state.phase === 'campaign_defeat';
+  if (!dismissed) audio.speak('home');
   const story = absent.length
     ? `전역하고 한참 지난 뒤에도, 버스를 타면 먼저 빈자리를 세곤 했다. 새벽에 돌아오는 차 안에서 ${absent.map((o) => o.name).join(', ')}의 자리가 비어 있었다.`
     : '제대한 지 한참 지난 어느 장마철, 버스에서 잠든 청년을 봤다. 그날 아침 서로의 어깨에 기대 잠들었던 얼굴들이 떠올랐다.';
@@ -496,7 +499,7 @@ function renderEnding(stage: HTMLElement) {
       <div class="hero"><canvas id="bus-canvas" aria-label="귀대하는 전경버스"></canvas>
         <div class="title"><span class="locator">${dismissed ? '지휘권 회수' : '05:30 · 귀대'}</span><h1>${dismissed ? '마지막<br>보고' : '아침의<br>버스'}</h1></div>
       </div>
-      <div class="memory"><div class="eyebrow">전역 후</div><p>${dismissed ? '보고서에서 두 번 이름을 지웠다. 다음 날 명단에서 지워진 건 내 이름이었다.' : story}</p>
+      <div class="memory"><div class="eyebrow">${dismissed ? '전역 후' : '“방석모 벗어.”'}</div><p>${dismissed ? '보고서에서 두 번 이름을 지웠다. 다음 날 명단에서 지워진 건 내 이름이었다.' : story}</p>
         <button id="btn-restart-campaign">${icon('retry')} 처음부터</button>
       </div>
     </div>
@@ -525,6 +528,7 @@ function deploy(retry = false) {
   mouseAimX = ARENA_WIDTH / 2;
   mouseAimY = 140;
   audio.playUiClick(660);
+  audio.speak('depart');
   startMission(state);
   lastFrameMs = performance.now();
   renderPhase();
@@ -540,6 +544,7 @@ function proceed() {
 }
 
 function reboard() {
+  audio.silenceVoices();
   clearInputs();
   state = structuredClone(boarding);
   snapshots.length = state.currentMissionIndex;
@@ -560,14 +565,14 @@ function openDialog(help: boolean) {
     ${
       help
         ? `<dl>
-      <dt>W A S D</dt><dd>이동 · S를 두 번 누르면 급히 후퇴해 결속이 떨어져.</dd>
-      <dt>마우스</dt><dd>커서 쪽으로 방패를 돌려. 위쪽 사선 20~55°에서 인파가 옆으로 빠져. Z / C는 왼쪽과 오른쪽 35° 고정.</dd>
-      <dt>Space</dt><dd>노란 원에 접근해 초록색이 되면 방패를 열어. 1.1초 동안 틈이 생겨.</dd>
-      <dt>우클릭 · Shift</dt><dd>누르는 동안 체력을 써서 버텨. 충돌 0.35초 전 푸른빛에 맞추면 체력을 회복해.</dd>
-      <dt>Q · 1~6</dt><dd>가장 위험한 전열 대원이나 지정한 열을 교대해. 방패가 깨진 채로 큰 충격을 받으면 후송돼.</dd>
-      <dt>E</dt><dd>호루라기로 공황에 빠진 대원을 진정시키고, 폭주 직전 고참을 제지해.</dd>
+      <dt>W A S D</dt><dd>이동 · S를 두 번 누르면 급히 후퇴하며 결속이 떨어집니다.</dd>
+      <dt>마우스</dt><dd>커서 쪽으로 방패를 돌립니다. 위쪽으로 20~55° 기울이면 인파가 옆으로 빠집니다. Z / C로 좌우 35°에 고정합니다.</dd>
+      <dt>Space</dt><dd>노란 원에 다가가 초록색으로 바뀔 때 누르세요. 방패가 1.1초 동안 열립니다.</dd>
+      <dt>우클릭 · Shift</dt><dd>누르는 동안 체력을 소모합니다. 충돌 0.35초 전 푸른빛에 맞추면 체력을 회복합니다.</dd>
+      <dt>Q · 1~6</dt><dd>가장 위험한 대원이나 지정한 열을 교대합니다. 방패가 깨진 채 큰 충격을 받으면 후송됩니다.</dd>
+      <dt>E</dt><dd>호루라기로 공황에 빠진 대원을 진정시키고 폭주 직전의 고참을 제지합니다.</dd>
       <dt>Esc · M</dt><dd>일시정지 · 소리 전환</dd>
-    </dl><p>압착 위험이 100%에 이르거나 결속이 0%로 떨어지면 출동이 중단돼. 대원이 세 차례 폭주해도 중단돼.</p>`
+    </dl><p>압착 위험 100%, 결속 0%, 대원 폭주 3회 중 하나에 해당하면 출동이 중단됩니다.</p>`
         : `<p>${locations[state.currentMissionIndex]} · ${tasks[state.currentMissionIndex]}</p>`
     }
     <div class="choices"><button class="primary" id="resume">${playing ? '이어하기' : '닫기'}<span>Esc</span></button>
@@ -630,6 +635,7 @@ appRoot.addEventListener('click', (event) => {
       );
       if (!result.ok) return;
       audio.playSupply();
+      if (result.voice) audio.speak(result.voice);
       selectedBusSlot = null;
       renderPhase();
       logLine(result.message);
@@ -743,6 +749,7 @@ function tick(now: number) {
     if (field.outcome !== 'ongoing') {
       clearInputs();
       audio.setAmbience('bus');
+      audio.silenceVoices();
       renderPhase();
     } else {
       renderFieldCanvas($('field-canvas'), state, mouseAimX, mouseAimY);

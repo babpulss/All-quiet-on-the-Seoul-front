@@ -225,7 +225,7 @@ main:after {
   content: '';
   background: radial-gradient(ellipse 78% 88% at 50% 48%, transparent 45%, #070b1569 85%, #050815c4);
 }
-canvas {
+#field {
   display: block;
   width: 100%;
   height: 100%;
@@ -271,6 +271,10 @@ canvas {
 .fit {
   top: 18px;
   right: 2vw;
+}
+.first-order {
+  color: var(--gold);
+  margin-left: 6px;
 }
 .hint {
   gap: 9px;
@@ -376,18 +380,91 @@ nav,
   min-width: 76px;
 }
 .selection {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+  flex: 1;
 }
-.selection strong {
-  color: var(--mint);
-  font-size: 17px;
+.radio-call {
+  padding: 0;
+  width: 80px;
+  height: 80px;
+  flex: none;
+  border-color: #4b6278;
+  overflow: hidden;
 }
-.selection span {
+.radio-call.speaking {
+  border-color: var(--mint);
+}
+.urgent .radio-call {
+  border-color: var(--orange);
+  opacity: 1;
+}
+.radio-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.identity {
+  display: grid;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.rank {
+  display: inline-flex;
+  gap: 2px;
+  flex-direction: column;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.rank b {
+  width: 14px;
+  height: 2px;
+  background: var(--gold);
+}
+.rank.chief {
+  border-left: 3px solid var(--gold);
+  padding-left: 3px;
+}
+.composition,
+.caption,
+.identity strong {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.composition,
+.caption {
+  font-size: 12px;
+  color: var(--dim);
+}
+.caption {
+  font-size: 14px;
+  line-height: 1.35;
+  min-height: 1.35em;
+}
+.caption.on {
+  color: #fff1d3;
+  font-weight: 650;
+}
+.selection strong {
+  color: #f5f6ee;
+  font-size: 17px;
+}
+.urgent .caption,
+.urgent strong {
+  color: var(--orange);
+}
+.identity em {
+  margin-left: 5px;
+  font-size: 12px;
+  color: var(--gold);
+  font-style: normal;
 }
 .orders {
   margin-left: auto;
@@ -473,18 +550,18 @@ dd {
 .result.lost {
   border-top-color: var(--orange);
 }
-@media (max-width: 1020px) {
+@media (max-width: 1120px) {
   header,
   footer {
     gap: 12px;
     padding: 0 10px;
   }
   .squad {
-    width: 111px;
+    width: 105px;
     padding-right: 6px;
   }
   .squad img {
-    width: 45px;
+    width: 40px;
   }
   .squad strong {
     font-size: 13px;
@@ -505,10 +582,27 @@ dd {
   .meter {
     width: 18vw;
   }
+  .selection {
+    gap: 7px;
+  }
+  .radio-call {
+    width: 66px;
+    height: 66px;
+  }
+  .caption {
+    font-size: 12px;
+  }
 }
 @media (max-width: 840px), (max-height: 660px) {
   #root {
     grid-template-rows: 52px minmax(0, 1fr) 72px;
+  }
+  .radio-call {
+    width: 60px;
+    height: 60px;
+  }
+  .identity {
+    gap: 0;
   }
   .squad,
   .whole {
@@ -531,6 +625,31 @@ dd {
   .hint {
     font-size: 12px;
     bottom: 6px;
+  }
+}
+@media (min-width: 641px) and (max-width: 920px) {
+  .selection .caption {
+    font-size: 11px;
+  }
+  .squad {
+    width: 74px;
+    padding: 0 4px;
+    gap: 5px;
+  }
+  .squad img {
+    display: none;
+  }
+  .squad kbd {
+    position: static;
+  }
+  .squad strong {
+    font-size: 12px;
+  }
+  .squad span {
+    font-size: 10px;
+  }
+  .selection .composition span {
+    font-size: 11px;
   }
 }
 @media (max-width: 840px) {
@@ -569,8 +688,47 @@ dd {
   .selection span {
     font-size: 11px;
   }
+  .radio-call {
+    width: 52px;
+    height: 52px;
+  }
+  .rank {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
+  .first-order {
+    display: none;
+  }
+  #root {
+    grid-template-rows: 52px minmax(0, 1fr) 125px;
+  }
+  footer {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 62px 55px;
+  }
+  .selection {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  footer nav {
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+  footer .orders {
+    grid-row: 2;
+  }
+  .radio-call {
+    width: 56px;
+    height: 56px;
+  }
+  .rank {
+    display: inline-flex;
+  }
+  .selection .composition span {
+    display: inline;
+  }
   .tools button:nth-of-type(2),
   .tools button:nth-of-type(3),
   .meter,
@@ -605,6 +763,10 @@ dd {
     font-size: 10px;
     padding: 5px;
     gap: 3px;
+  }
+  .hint kbd {
+    font-size: 10px;
+    padding: 3px;
   }
   header,
   footer {

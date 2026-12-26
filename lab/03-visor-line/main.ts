@@ -55,11 +55,14 @@ function updateHud(input: SimInput) {
   const fogWarning = sim.fog > 56 && sim.wipeTimer <= 0;
   const danger = sim.threats.some(th => th.z / th.speed < .95);
   let hint = sim.isBracing ? '버티는 중' : '';
-  if (sim.isBracing && sim.respiration > 70) hint = '버티기를 풀고 숨을 돌려';
-  else if (fogWarning) hint = danger ? '충돌 후 F로 김을 닦아' : 'F로 김을 닦아';
+  if (sim.isBracing && sim.respiration > 70) hint = '버티기를 떼고 충돌 직전에만 짧게 누르세요';
+  else if (fogWarning) hint = danger ? '충돌 후 F로 김을 닦으세요' : 'F로 김을 닦으세요';
   text(feedback, feedbackBanner?.text ?? hint);
   feedback.dataset.tone = feedbackBanner?.tone ?? 'warn';
-  text(byId('speaker'), callout?.speaker ?? '');
+  const speaker = callout?.speaker;
+  text(byId('speaker'), speaker === '박태준' ? '박태준 상경'
+    : speaker === '김민수' ? '김민수 이경'
+    : speaker === '한지훈' ? '한지훈 일경' : speaker ?? '');
   text(byId('words'), callout?.text ?? '');
 
   const suggested = {
@@ -78,6 +81,7 @@ function displayEnding(summary: EndingSummary) {
   text(byId('outcome'), summary.outcome === 'survived_bus' ? '버스 복귀' : '대열 붕괴');
   text(byId('headline'), summary.headline);
   text(byId('subhead'), summary.subhead);
+  text(byId('last-order'), summary.outcome === 'survived_bus' ? '“방석모 벗어.”' : '');
   const notes = [summary.taejunNote, summary.minsuNote, summary.bootsNote];
   byId('notes').replaceChildren(...notes.map(value => {
     const line = document.createElement('p');
@@ -119,6 +123,7 @@ function show(next: Screen) {
     updateHud(controls.sample());
     if (!audio.isMuted()) audio.unlock();
   } else if (screen === 'title') {
+    audio.stopVoices();
     audio.suspend();
   }
   lastFrame = performance.now();
@@ -126,8 +131,10 @@ function show(next: Screen) {
 }
 
 function begin() {
+  audio.stopVoices();
   startGame(sim);
   show('playing');
+  if (sim.callout?.voice) audio.speak(sim.callout.voice);
 }
 
 function closeManual() {
@@ -139,7 +146,7 @@ function toggleMute() {
   const mute = byId('mute');
   mute.classList.toggle('muted', muted);
   mute.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
-  if (!muted && screen === 'playing') audio.unlock();
+  if (!muted && (screen === 'playing' || screen === 'ending')) audio.unlock();
   mute.blur();
 }
 
@@ -215,9 +222,12 @@ function pauseIfPlaying() {
   if (screen === 'playing') show('manual');
   else audio.suspend();
 }
-window.addEventListener('blur', pauseIfPlaying);
+window.addEventListener('blur', () => {
+  if (screen === 'playing') show('manual');
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying();
+  else if (screen === 'ending' && !audio.isMuted()) audio.unlock();
 });
 window.addEventListener('resize', () => {
   view.resize();
@@ -234,13 +244,16 @@ function frame(now: number) {
   while (accumulated + 1e-9 >= tick) {
     accumulated -= tick;
     const input = controls.sample();
+    const previous = sim.callout;
     const events = stepSim(sim, tick, input);
+    if (sim.callout !== previous && sim.callout?.voice) audio.speak(sim.callout.voice);
     if (events.length) {
       view.pushEvents(events);
       audio.handleEvents(events);
     }
     if (screen !== 'playing') continue;
     if (sim.ending) {
+      if (sim.ending.outcome === 'line_collapsed') audio.stopVoices();
       displayEnding(sim.ending);
       show('ending');
       break;

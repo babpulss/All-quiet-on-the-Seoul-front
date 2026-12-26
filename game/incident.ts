@@ -103,9 +103,9 @@ function available(g: Game, i: Incident) {
 export function mediate(g: Game) {
   const t = g.training,
     i = t?.incident
-  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없다'
+  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없습니다'
   const officer = available(g, i)[0]
-  if (!officer) return '현장에 가용 대원 1명이 필요하다'
+  if (!officer) return '현장에 가용 대원 1명이 필요합니다'
   t.confirm = null
   i.officers = [officer]
   officer.duty = 'mediator'
@@ -119,9 +119,9 @@ export function mediate(g: Game) {
 export function intervene(g: Game) {
   const t = g.training,
     i = t?.incident
-  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없다'
+  if (g.end || !t || !i || i.phase !== 'open' || !ongoing(g, i)) return '진행 중인 위험 행동이 없습니다'
   const officers = available(g, i).slice(0, 2)
-  if (officers.length < 2) return '중앙에 가용 대원 2명이 필요하다'
+  if (officers.length < 2) return '중앙에 가용 대원 2명이 필요합니다'
   const next = Math.min(100, t.attention + interventionCost)
   if (next === 100 && t.confirm !== 'incident') {
     t.confirm = 'incident'

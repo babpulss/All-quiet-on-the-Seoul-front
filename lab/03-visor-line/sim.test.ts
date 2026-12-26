@@ -136,12 +136,15 @@ describe('03-visor-line simulation mechanics', () => {
     const savedSim = createSim({ autoStart: true, directorEnabled: false });
     triggerTaejunWindup(savedSim, 2.0);
     expect(savedSim.taejun.state).toBe('winding_up');
+    expect(savedSim.callout?.text).toContain('막내');
 
     const saveEvents = advance(savedSim, 0.4, { gripLeft: true });
     expect(saveEvents.some((e) => e.type === 'taejun_saved')).toBe(true);
     expect(savedSim.taejun.state).toBe('steady');
     expect(savedSim.taejun.strikes).toBe(0);
     expect(savedSim.taejun.savedCount).toBe(1);
+    expect(savedSim.callout).toMatchObject({ speaker: '소대장', voice: 'camera' });
+    expect(savedSim.callout?.text).toMatch(/박 상경.*단봉.*카메라.*복귀/);
 
     const strikeSim = createSim({ autoStart: true, directorEnabled: false });
     triggerTaejunWindup(strikeSim, 1.0);
@@ -154,11 +157,14 @@ describe('03-visor-line simulation mechanics', () => {
     const savedSim = createSim({ autoStart: true, directorEnabled: false });
     triggerMinsuBuckle(savedSim, 2.0);
     expect(savedSim.minsu.state).toBe('buckling');
+    expect(savedSim.callout?.text).toContain('한 일경님');
+    expect(savedSim.callout?.text).toContain('빨려 들어갑니다');
 
     const saveEvents = advance(savedSim, 0.4, { gripRight: true });
     expect(saveEvents.some((e) => e.type === 'minsu_saved')).toBe(true);
     expect(savedSim.minsu.state).toBe('steady');
     expect(savedSim.minsu.savedCount).toBe(1);
+    expect(savedSim.callout?.text).toContain('시정하겠습니다! 줄 안 놓치겠습니다!');
 
     const lostSim = createSim({ autoStart: true, directorEnabled: false });
     triggerMinsuBuckle(lostSim, 1.0);
@@ -207,6 +213,9 @@ describe('03-visor-line simulation mechanics', () => {
     const missEvents = advance(missSim, 2.2, { backpedal: false });
     expect(missEvents.some((e) => e.type === 'backpedal_missed')).toBe(true);
     expect(missSim.whistle.missedCount).toBe(1);
+    expect(missSim.callout?.text).toContain('뒷발부터 빼');
+    advance(missSim, missSim.callout!.ttl + .1);
+    expect(missSim.callout).toMatchObject({ speaker: '한지훈', voice: 'fix', text: '시정하겠습니다!' });
   });
 
   test('ending states reflect survival, newspaper photo outcomes, and line collapse', () => {
@@ -237,6 +246,7 @@ describe('03-visor-line simulation mechanics', () => {
     spawnThreat(collapseSim, { kind: 'surge', direction: 'center', power: 30, z: 0.05, speed: 1.0 });
     const collapseEvents = advance(collapseSim, 0.15);
     expect(collapseEvents.some((e) => e.type === 'ending' && e.outcome === 'line_collapsed')).toBe(true);
+    expect(collapseSim.callout?.voice).not.toBe('home');
     expect(collapseSim.phase).toBe('epilogue');
     expect(collapseSim.ending?.outcome).toBe('line_collapsed');
   });

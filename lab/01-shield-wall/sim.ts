@@ -1,3 +1,4 @@
+import { fieldLines, type FieldCue } from '../field-lines';
 import type {
   CrowdAgent,
   DisciplinaryChoice,
@@ -34,7 +35,7 @@ export const MISSIONS: MissionDef[] = [
     timeLabel: '22:40',
     locationLabel: '종로 지하철 4번 출구 앞',
     briefing:
-      '반쯤 내려온 지하철 4번 출구 철제 셔터 앞으로 인파가 쏠리며 시민 4명이 압착 위기에 처했다. 방패벽을 사선(20°~50°)으로 기울여 군중 압력을 옆 차선으로 흘려보내고, 틈이 열릴 때 방패를 개폐(Space)해 전원 대열 안으로 낚아채라.',
+      '지하철 4번 출구 셔터 앞에 시민 4명이 갇혔습니다. 방패벽을 20~50°로 기울여 인파를 옆 차선으로 유도하고, 틈이 나면 Space로 방패를 열어 시민을 구조하세요.',
     objectiveSummary: '셔터 앞 끼인 시민 4명 구출 (압착 위험 100% 도달 전)',
     crowdCount: 78,
     targetCount: 4,
@@ -52,7 +53,7 @@ export const MISSIONS: MissionDef[] = [
     timeLabel: '00:15',
     locationLabel: '세종로 이면도로 횡단보도',
     briefing:
-      '앞서 나갔던 1분대 선두가 인파에 끊기며 대원 3명이 고립됐다. 전진해 3명을 모두 방패 안으로 회수한 뒤, 마우스로 정면 방패각을 유지한 채 후방 전경버스 승차선까지 침착하게 뒷걸음(S) 철수하라.',
+      '1분대 대원 3명이 고립됐습니다. 세 명을 모두 방패 안으로 데려온 뒤 마우스로 방패를 정면에 유지하고 S로 버스 승차선까지 물러서세요.',
     objectiveSummary: '고립 대원 3명 회수 → 후방 닭장차 승차선까지 철수',
     crowdCount: 92,
     targetCount: 3,
@@ -70,7 +71,7 @@ export const MISSIONS: MissionDef[] = [
     timeLabel: '02:00',
     locationLabel: '광화문 외곽 차벽 방어선',
     briefing:
-      '폭우가 쏟아지는 새벽 2시, 교대 부대 도착까지 90초 남았다. 연쇄 파도 충격과 투척물 속에서 낙오자 2명을 구출하고, 신병 공황과 고참 폭주를 통제하며 단 한 건의 참사도 없이 마지막 교대를 완수하라.',
+      '폭우가 쏟아지는 새벽 2시, 교대까지 90초 남았습니다. 낙오자 두 명을 구조하고 신병의 공황과 고참의 폭주를 막아 마지막 교대를 마치세요.',
     objectiveSummary: '90초 방어선 사수 + 현장 낙오 시민 2명 구출 & 무사고 귀대',
     crowdCount: 104,
     targetCount: 2,
@@ -141,7 +142,7 @@ export function createInitialFormation(): [Officer[], Officer[]] {
       '김민재',
       '이경',
       '방패수',
-      '자대 배치 2주차 막내. 방패 손잡이를 너무 꽉 쥐어 손이 하얗다.',
+      '자대 배치 2주차 막내. 방패 손잡이를 꽉 쥐어 손이 하얗게 질렸습니다.',
       {
         stamina: 86,
         fear: 32,
@@ -155,19 +156,19 @@ export function createInitialFormation(): [Officer[], Officer[]] {
       rage: 12,
       shieldHp: 92,
     }),
-    makeOfficer('o4', '최동혁', '상경', '고참방패', '중앙 우측 군기반장. 투척물에 맞으면 급격히 흥분한다.', {
+    makeOfficer('o4', '최동혁', '상경', '고참방패', '중앙 우측 군기반장. 투척물에 맞으면 금세 흥분합니다.', {
       stamina: 94,
       fear: 6,
       rage: 30,
       shieldHp: 86,
     }),
-    makeOfficer('o5', '이준호', '이경', '방패수', '안경에 빗방울이 맺힌 신병. 인파 함성에 호흡이 가빠진다.', {
+    makeOfficer('o5', '이준호', '이경', '방패수', '안경에 빗방울이 맺힌 신병. 인파의 함성에 호흡이 가빠집니다.', {
       stamina: 84,
       fear: 36,
       rage: 5,
       shieldHp: 100,
     }),
-    makeOfficer('o6', '한승우', '일경', '방패수', '우익 담당 방패수. 측면 압력을 흘려내는 감각이 좋다.', {
+    makeOfficer('o6', '한승우', '일경', '방패수', '우익 담당 방패수. 측면 압력을 흘려내는 감각이 좋습니다.', {
       stamina: 88,
       fear: 16,
       rage: 10,
@@ -176,7 +177,7 @@ export function createInitialFormation(): [Officer[], Officer[]] {
   ];
 
   const rear: Officer[] = [
-    makeOfficer('o7', '강석현', '수경', '말년', '전역 19일 남은 말년. 인접한 대원의 공포 상승을 크게 늦춘다.', {
+    makeOfficer('o7', '강석현', '수경', '말년', '전역 19일 남은 말년. 옆에 선 대원의 공포가 천천히 오릅니다.', {
       stamina: 88,
       fear: 2,
       rage: 8,
@@ -188,7 +189,7 @@ export function createInitialFormation(): [Officer[], Officer[]] {
       rage: 8,
       shieldHp: 100,
     }),
-    makeOfficer('o9', '오세훈', '상경', '구호병', '응급낭 휴대. 후열 배치 시 구출 인원 안정화 2배 및 체력 회복.', {
+    makeOfficer('o9', '오세훈', '상경', '구호조', '응급낭 휴대. 후열 배치 시 구출 인원 안정화 2배 및 체력 회복.', {
       stamina: 92,
       fear: 10,
       rage: 10,
@@ -198,7 +199,7 @@ export function createInitialFormation(): [Officer[], Officer[]] {
       'o10',
       '서영민',
       '일경',
-      '채증/무전병',
+      '채증조',
       '후열 배치 시 언론·본부 압박 경감 및 파도 충격 조기 경보.',
       {
         stamina: 90,
@@ -207,13 +208,13 @@ export function createInitialFormation(): [Officer[], Officer[]] {
         shieldHp: 84,
       },
     ),
-    makeOfficer('o11', '조현우', '수경', '말년', '분대 실세 최고참. 옆에 서 있기만 해도 이경들이 숨을 고른다.', {
+    makeOfficer('o11', '조현우', '수경', '말년', '분대 실세 최고참. 옆에 서 있기만 해도 이경들이 숨을 고릅니다.', {
       stamina: 90,
       fear: 3,
       rage: 10,
       shieldHp: 92,
     }),
-    makeOfficer('o12', '배성민', '이경', '방패수', '어제 전입 온 막내 예비수. 아직 방패 각 잡는 법도 서툴다.', {
+    makeOfficer('o12', '배성민', '이경', '방패수', '어제 전입한 막내 예비수입니다. 아직 방패를 다루는 데 서툽니다.', {
       stamina: 88,
       fear: 26,
       rage: 2,
@@ -234,7 +235,7 @@ export function createCampaignState(seed = 20080610): GameState {
     maintenanceAp: 3,
     maxMaintenanceAp: 3,
     busLogs: [
-      '기동 3중대 2분대, 전경버스(닭장차) 내부 대기 중. 출동 전 정비 행동 3회를 배분하고 2×6 대열을 점검하라.',
+      '기동 3중대 2분대, 전경버스(닭장차) 내부 대기 중. 출동 전 정비 3회를 배분하고 2×6 대열을 점검하세요.',
     ],
     disciplinaryWarnings: 0,
     maxDisciplinaryWarnings: 2,
@@ -284,11 +285,11 @@ export function hasAdjacentMalnyeon(formation: [Officer[], Officer[]], row: 0 | 
 }
 
 export function isMedicActiveInRear(formation: [Officer[], Officer[]]): boolean {
-  return formation[1].some((o) => o.role === '구호병' && o.status !== 'panic' && !isAbsent(o));
+  return formation[1].some((o) => o.role === '구호조' && o.status !== 'panic' && !isAbsent(o));
 }
 
 export function isRecorderActiveInRear(formation: [Officer[], Officer[]]): boolean {
-  return formation[1].some((o) => o.role === '채증/무전병' && o.status !== 'panic' && !isAbsent(o));
+  return formation[1].some((o) => o.role === '채증조' && o.status !== 'panic' && !isAbsent(o));
 }
 
 /** Phase A: Swap any two slots in the 2×6 formation grid */
@@ -333,9 +334,9 @@ export function applyMaintenanceAction(
   state: GameState,
   action: MaintenanceActionType,
   targetSlot?: SlotCoord | null,
-): { ok: boolean; message: string } {
+): { ok: boolean; message: string; voice?: FieldCue } {
   if (state.phase !== 'bus' || state.maintenanceAp <= 0 || state.pendingDisciplinary) {
-    return { ok: false, message: '남은 정비 행동 횟수가 없다.' };
+    return { ok: false, message: '정비 횟수를 모두 사용했습니다.' };
   }
 
   const targetOfficer =
@@ -344,12 +345,14 @@ export function applyMaintenanceAction(
       : null;
 
   if ((targetOfficer && isAbsent(targetOfficer)) || !getAllOfficers(state).length) {
-    return { ok: false, message: '빈자리에는 정비할 수 없다.' };
+    return { ok: false, message: '빈자리는 정비할 수 없습니다.' };
   }
   let msg = '';
+  let speaker: Officer | undefined;
   switch (action) {
     case 'calm_rookie': {
       const target = targetOfficer ?? pickHighestStatOfficer(state, 'fear');
+      speaker = target;
       const before = Math.round(target.fear);
       target.fear = clamp(target.fear - 45, 0, 100);
       if (target.status === 'panic') target.status = 'ok';
@@ -364,6 +367,7 @@ export function applyMaintenanceAction(
     }
     case 'warn_senior': {
       const target = targetOfficer ?? pickHighestStatOfficer(state, 'rage');
+      speaker = target;
       const before = Math.round(target.rage);
       target.rage = clamp(target.rage - 45, 0, 100);
       target.berserkWarning = false;
@@ -396,9 +400,12 @@ export function applyMaintenanceAction(
   }
 
   state.maintenanceAp -= 1;
-  state.busLogs.unshift(msg);
+  const response = { 이경: 'correct', 일경: 'roger', 상경: 'crew', 수경: 'weary' } as const;
+  const voice = speaker && response[speaker.rank];
+  const message = voice ? `“${fieldLines[voice][0]}” · ${msg}` : msg;
+  state.busLogs.unshift(message);
   if (state.busLogs.length > 8) state.busLogs.length = 8;
-  return { ok: true, message: msg };
+  return { ok: true, message, voice };
 }
 
 /** Phase A: Resolve post-mission berserk disciplinary dilemma */
@@ -425,7 +432,7 @@ export function resolveDisciplinaryChoice(state: GameState, choice: Disciplinary
     state.hqTrust = clamp(state.hqTrust + 8, 0, 100);
     state.squadTrust = clamp(state.squadTrust - 28, 0, 100);
     state.pendingDisciplinary = null;
-    msg = `감찰 보고 완료: ${pending.officerName} 징계 회부. 본부 신임 유지, 단 분대 불신으로 다음 출동 명령 반응이 0.26초 지연된다.`;
+    msg = `감찰 보고 완료: ${pending.officerName} 징계 회부. 본부 신임 유지, 단 분대 불신으로 다음 출동에서 명령에 0.26초 늦게 반응합니다.`;
   } else {
     // Cover up ('묵인')
     state.disciplinaryWarnings += 1;
@@ -625,10 +632,10 @@ export function startMission(state: GameState, missionIndex?: 0 | 1 | 2): FieldS
     commandQueue: [],
     callouts: [],
     radioLog: [
-      `[${def.timeLabel}] ${def.code} 현장 투입 완료 — ${def.objectiveSummary}`,
+      fieldLines.depart[0],
       isRecorderActiveInRear(state.formation)
-        ? '무전병 서영민 후열 배치: 파도 충격 조기 경보 및 채증 방어 가동.'
-        : '주의: 채증/무전병이 후열에 없어 언론 압박에 취약하다.',
+        ? '채증조 서영민입니다. 후열에서 보고하겠습니다.'
+        : '후열에 채증조가 없다. 앞줄이 직접 보고해라.',
     ],
     screenShake: 0,
     outcome: 'ongoing',
@@ -806,9 +813,9 @@ function trySnatchNearbyTargets(state: GameState, field: FieldState): number {
       t.state = 'pulling';
       t.pullProgress = 0;
       snatched++;
-      emitSound(state, { type: 'rescue_snatch' });
+      emitSound(state, { type: 'rescue_snatch', voice: 'gate' });
       addCallout(state, field, t.x, t.y - 14, `${t.label} 구조 중`, '#4ade80');
-      pushRadio(field, `구조 중 · ${t.label} 후열로 이동`);
+      pushRadio(field, fieldLines.gate[0]);
     }
   }
   return snatched;
@@ -875,7 +882,7 @@ function executeAutoSwapImmediate(state: GameState): boolean {
     danger += (100 - f.stamina) * 0.85;
 
     // Slight preference against pushing medic/recorder to front unless truly critical
-    if ((r.role === '구호병' || r.role === '채증/무전병') && danger < 140) {
+    if ((r.role === '구호조' || r.role === '채증조') && danger < 140) {
       danger -= 55;
     }
     // Prefer rear officer who actually has higher stamina/shield & lower fear/rage
@@ -898,13 +905,17 @@ export function triggerRestrainWhistle(state: GameState): boolean {
   return enqueueOrRunCommand(state, 'restrain');
 }
 
+function cameraOrder(officer: Officer) {
+  return officer.rank === '상경' && officer.name.startsWith('박') ? 'camera' : 'warning';
+}
+
 function executeRestrainWhistleImmediate(state: GameState): boolean {
   const field = state.field;
   if (!field || field.restrainCooldown > 0) return false;
 
   field.restrainCooldown = RESTRAIN_COOLDOWN;
   field.restrainRingTimer = 0.55;
-  emitSound(state, { type: 'whistle' });
+  let order: FieldCue | undefined;
 
   let acted = false;
   for (let r = 0 as 0 | 1; r <= 1; r = (r + 1) as 0 | 1) {
@@ -922,7 +933,7 @@ function executeRestrainWhistleImmediate(state: GameState): boolean {
         state.totalRestrains += 1;
         acted = true;
         addCallout(state, field, pos.x, pos.y - 18, `${o.name} 폭주 제지!`, '#fbbf24');
-        pushRadio(field, `분대장 제지 성공! ${o.rank} ${o.name} 대열로 끌어당김 — 과잉진압 예방.`);
+        order ??= cameraOrder(o);
       } else if (o.status === 'panic') {
         o.status = 'ok';
         o.panicTimer = 0;
@@ -930,7 +941,7 @@ function executeRestrainWhistleImmediate(state: GameState): boolean {
         o.lungeOffset = 0;
         acted = true;
         addCallout(state, field, pos.x, pos.y - 18, `${o.name} 정신 차려!`, '#38bdf8');
-        pushRadio(field, `${o.rank} ${o.name} 복귀.`);
+        pushRadio(field, `${o.name}, 어깨 붙여! 옆 사람 놓치지 마!`);
       } else {
         // Minor composure steady effect across formation
         o.fear = clamp(o.fear - 4, 0, 100);
@@ -939,6 +950,8 @@ function executeRestrainWhistleImmediate(state: GameState): boolean {
     }
   }
 
+  emitSound(state, { type: 'whistle', voice: order });
+  if (order) pushRadio(field, fieldLines[order][0]);
   if (!acted) {
     addCallout(state, field, field.fx, field.fy - 28, '대열 정비', '#e2e8f0');
   }
@@ -955,8 +968,8 @@ export function triggerSurgeWave(state: GameState, customTelegraphSec?: number):
   field.surgeTelegraphTotal = duration;
   field.surgeActiveWaveY = Math.max(20, field.fy - 185);
   field.surgeCount += 1;
-  emitSound(state, { type: 'surge_warn' });
-  pushRadio(field, '인파가 밀려온다. 푸른빛에 맞춰 우클릭이나 Shift를 눌러.');
+  emitSound(state, { type: 'surge_warn', voice: 'join' });
+  pushRadio(field, fieldLines.join[0]);
 }
 
 function checkOfficerRageThreshold(
@@ -969,9 +982,10 @@ function checkOfficerRageThreshold(
     officer.rage = 100;
     officer.berserkWarning = true;
     officer.berserkWarningTimer = BERSERK_WARNING_DURATION;
-    emitSound(state, { type: 'berserk_warn' });
+    const voice = officer.rank === '상경' || officer.rank === '수경' ? 'fury' : 'warning';
+    emitSound(state, { type: 'berserk_warn', voice });
     addCallout(state, field, pos.x, pos.y - 22, `${officer.name} 튀어나간다! [E] 제지!`, '#ef4444');
-    pushRadio(field, `경고! ${officer.rank} ${officer.name} 분노 폭발 직전(1.6초)! 즉시 [E]로 잡아채라!`);
+    pushRadio(field, fieldLines[voice][0]);
   }
 }
 
@@ -989,7 +1003,7 @@ function eruptOfficerBerserk(
   officer.lungeOffset = 38;
 
   const pos = getSlotWorldPos(field, state.formation, row, col);
-  emitSound(state, { type: 'berserk_lunge' });
+  emitSound(state, { type: 'berserk_lunge', voice: cameraOrder(officer) });
   emitSound(state, { type: 'camera_flash' });
 
   // Knock nearby crowd back violently -> triggers press flash & crowd frenzy!
@@ -1043,10 +1057,7 @@ function eruptOfficerBerserk(
     };
 
   addCallout(state, field, pos.x, pos.y - 24, '대열 이탈 · 기자 촬영', '#f87171');
-  pushRadio(
-    field,
-    `사고 발생! ${officer.rank} ${officer.name} 대열 이탈 방패 가격! 기자단 플래시 포착 · 군중 격앙 · 감찰 사안 기록됨!`,
-  );
+  pushRadio(field, fieldLines[cameraOrder(officer)][0]);
 }
 
 // A shattered shield can no longer absorb a direct, unbraced hit.
@@ -1060,7 +1071,7 @@ function evacuate(state: GameState, field: FieldState, col: number) {
   const pos = getSlotWorldPos(field, state.formation, 0, col);
   emitSound(state, { type: 'shield_crack' });
   addCallout(state, field, pos.x, pos.y - 22, o.name + ' 후송', '#ff967e');
-  pushRadio(field, o.name + ' 부상 후송 · ' + (col + 1) + '번 전열을 교대해.');
+  pushRadio(field, `구호조! ${o.name} 다쳤다! ${col + 1}번 뒷줄, 앞으로!`);
 }
 
 function resolveSurgeWaveImpact(state: GameState, field: FieldState): void {
@@ -1100,9 +1111,9 @@ function resolveSurgeWaveImpact(state: GameState, field: FieldState): void {
       }
     }
 
-    emitSound(state, { type: 'just_deflect' });
+    emitSound(state, { type: 'just_deflect', voice: 'brace' });
     addCallout(state, field, field.fx, field.fy - 34, '충격 분산 · 체력 회복', '#22d3ee');
-    pushRadio(field, '충격을 흘렸다. 전원 체력 회복.');
+    pushRadio(field, fieldLines.brace[0]);
     return;
   }
 
@@ -1161,7 +1172,7 @@ function resolveSurgeWaveImpact(state: GameState, field: FieldState): void {
 
     emitSound(state, { type: 'shield_hit', intensity: 1.0 });
     addCallout(state, field, field.fx, field.fy - 32, '대열 밀림 · 압착 위험 증가', '#f87171');
-    pushRadio(field, '대열이 밀렸다. 전열 상태 확인.');
+    pushRadio(field, '앞줄 밀린다! 어깨 붙여!');
   }
 }
 
@@ -1585,7 +1596,7 @@ export function stepField(state: GameState, input: FieldInput, dtRaw: number): v
           addCallout(state, field, pos.x, pos.y - 18, `${officer.name} 공황! 전열 뚫림!`, '#60a5fa');
           pushRadio(
             field,
-            `비상! ${officer.rank} ${officer.name} 공황으로 방패를 놓쳤다. ${hitCol + 1}번 열에 구멍 발생!`,
+            `${hitCol + 1}번 ${officer.name} 빨려 들어간다! 뒷줄 잡아!`,
           );
 
           // Adjacent 상경 seniors surge in rage when seeing a rookie break!
@@ -1674,7 +1685,7 @@ export function stepField(state: GameState, input: FieldInput, dtRaw: number): v
     if (t.state === 'waiting') {
       if (field.elapsed < t.emergesAt) continue;
       t.state = 'trapped';
-      pushRadio(field, '새 구조 요청 · ' + t.label + ' 발견');
+      pushRadio(field, `앞에 ${t.label} 보입니다! 방패 밑 조심하십시오!`);
       emitSound(state, { type: 'whistle' });
     }
     t.callPhase += dt * 3.2;
@@ -1703,7 +1714,7 @@ export function stepField(state: GameState, input: FieldInput, dtRaw: number): v
       t.y += (rearCenterY - t.y) * clamp(dt * 10, 0, 1);
       if (t.pullProgress >= 1) {
         t.state = 'stabilizing';
-        const medicFast = hasMedic ? 0.45 : 1.0; // Rear 구호병 heals/stabilizes pulled-in casualties >2x faster!
+        const medicFast = hasMedic ? 0.45 : 1.0; // Rear 구호조 heals/stabilizes pulled-in casualties >2x faster!
         t.stabilizeTotal = 2.4 * medicFast;
         t.stabilizeTimer = t.stabilizeTotal;
       }
@@ -1718,13 +1729,13 @@ export function stepField(state: GameState, input: FieldInput, dtRaw: number): v
         field.rescuedCount += 1;
         state.totalRescued += 1;
         field.crushPressure = clamp(field.crushPressure - 10, 0, 100);
-        emitSound(state, { type: 'rescue_done' });
+        emitSound(state, { type: 'rescue_done', voice: hasMedic ? 'allclear' : undefined });
         addCallout(state, field, field.fx, field.fy - 28, `${t.label} 구조 완료`, '#4ade80');
         pushRadio(
           field,
           hasMedic
-            ? `구호병 오세훈 응급처치 완료! [${t.label}] 안전 후송 (${field.rescuedCount}/${field.totalTargets})`
-            : `[${t.label}] 후방 인계 완료 (${field.rescuedCount}/${field.totalTargets})`,
+            ? fieldLines.allclear[0]
+            : `${t.label} 뒤로 넘겼습니다! 문 닫아!`,
         );
       }
     }
@@ -1824,14 +1835,14 @@ export function proceedAfterMissionResult(state: GameState): void {
 
     state.busLogs.unshift(
       state.pendingDisciplinary
-        ? `[감찰 무전 수신] ${state.pendingDisciplinary.officerName} 현장 방패 가격 건에 대한 보고 여부를 결정하라.`
-        : `${MISSIONS[field.missionIndex].code} 완료 후 버스 복귀. 다음 출동 전 정비 행동 3회가 부여됐다.`,
+        ? `[감찰 무전 수신] ${state.pendingDisciplinary.officerName} 방패 가격 건을 보고할지 결정하세요.`
+        : `${MISSIONS[field.missionIndex].code} 완료 후 버스 복귀. 다음 출동 전 3회 정비할 수 있습니다.`,
     );
   } else {
     // Retry current mission from bus with 3 AP
     state.maintenanceAp = state.maxMaintenanceAp;
     state.pendingDisciplinary = null;
     state.phase = 'bus';
-    state.busLogs.unshift(`출동 실패 재정비: 대열과 대원 상태를 점검한 뒤 다시 투입하라.`);
+    state.busLogs.unshift(`대열과 대원 상태를 점검한 뒤 다시 출동하세요.`);
   }
 }

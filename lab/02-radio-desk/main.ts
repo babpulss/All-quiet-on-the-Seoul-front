@@ -56,17 +56,17 @@ const css = (s: string, on: boolean) => $(s).classList.toggle('alarm', on)
 const tag = (id: SectorId) => id + '구역 ' + locations[id]
 const notice = () =>
   !started
-    ? '무전과 영상을 대조해 고립된 대원을 찾고, 시민이 빠져나갈 길을 열어.'
+    ? '무전과 영상을 대조해 고립된 대원을 찾고 시민의 퇴로를 확보하세요.'
     : g.paused
       ? '일시정지  /  Space로 재개'
       : g.time < until
         ? feedback
         : g.time < 24
-          ? '1소대가 보고한 구역을 CCTV로 확인해. 화면을 누르면 판독할 수 있어.'
+          ? '1소대가 보고한 구역의 CCTV 화면을 눌러 판독하세요.'
           : g.waterCannon.active
-            ? '살수 예정  /  과밀이 확인되면 즉시 본청에 보고해.'
+            ? '살수 예정  /  과밀이 확인되면 즉시 본청에 보고하세요.'
             : g.act === 3
-              ? '집회 종료  /  귀가 행렬과 차벽 위치를 확인해.'
+              ? '집회 종료  /  귀가 행렬과 차벽 위치를 확인하세요.'
               : '점등된 소대는 수신 대기 중  /  숫자 1~4로 교신 · R로 상황 보고 요청'
 
 function act(f: () => unknown) {
@@ -79,6 +79,7 @@ function setLocation(id: SectorId) {
   selected = id
   destination.value = String(id)
   highlight(id)
+  updateMove()
 }
 function channel(n: PlatoonId) {
   act(() => selectRadioChannel(g, n))
@@ -175,7 +176,19 @@ function draw(force = false, now = performance.now()) {
   for (const render of views) render(started ? g.time : now / 1000)
 }
 
+function updateMove() {
+  const id = g.activeRadioChannel
+  const reported = g.lastReportedSector[id]
+  const move = button('move')
+  const pending = reported !== null && reported !== selected
+  move.classList.toggle('primary', pending)
+  const hint = pending ? id + '소대 마지막 무전 ' + tag(reported) + ' → ' + tag(selected) + ' 이동 지시' : ''
+  move.title = hint
+  move.setAttribute('aria-description', hint)
+}
+
 function updateRadio() {
+  updateMove()
   const p = g.platoons[g.activeRadioChannel]
   $('#signal').textContent = p.radioBlackout ? '교신 두절' : p.leaderName
   css('#signal', p.radioBlackout)
@@ -219,8 +232,8 @@ function updateRadio() {
 }
 
 const ready =
-  '<h3>무전과 사각지대</h3><p>비가 내리는 세종로. 4분 뒤 교대야. 소대장의 보고가 현장과 다를 수 있어.</p>' +
-  '<p>화면 아래 번호로 구역을 바꿔. 3·4소대 보고와 CCTV로 과밀을 입증하면 본청을 설득할 수 있어.</p>' +
+  '<h3>무전과 사각지대</h3><p>비가 내리는 세종로. 교대까지 4분 남았습니다. 소대장의 보고가 현장과 다를 수 있습니다.</p>' +
+  '<p>화면 아래 번호로 구역을 바꾸세요. 3·4소대 보고나 CCTV로 과밀을 입증하면 본청을 설득할 수 있습니다.</p>' +
   '<button class="primary" id="begin">근무 시작 <kbd>Enter</kbd></button><button id="shuffle">배치 바꿔 시작</button>'
 function updatePhone() {
   const call = g.activeHqCall,
@@ -261,7 +274,7 @@ function updatePhone() {
     phone.innerHTML =
       '<h3>' +
       call.callerTitle +
-      '</h3><button id="pickup">☎　전화 받기 <kbd>H</kbd></button><p>수신을 놓치면 문책 위험이 올라가.</p>'
+      '</h3><button id="pickup">☎　전화 받기 <kbd>H</kbd></button><p>전화를 놓치면 문책 위험이 오릅니다.</p>'
   } else if (call) {
     const label = call.kind === 'WATER_CANNON' ? '살수 보류' : '지시 보류'
     phone.innerHTML =
@@ -279,7 +292,7 @@ function updatePhone() {
     phone.innerHTML =
       '<h3>살수 대기 중</h3><p>' +
       tag(w.targetSector) +
-      '의 과밀을 확인하고 본청에 재보고해.</p><button id="deferral" ' +
+      '의 과밀을 확인하고 본청에 다시 보고하세요.</p><button id="deferral" ' +
       (proof ? 'class="primary">근거 제출 · 살수 취소' : 'disabled>과밀 근거 필요') +
       '</button>'
   } else {
@@ -294,8 +307,8 @@ function updatePhone() {
     phone.innerHTML =
       '<div class="handset">☎　' +
       label +
-      '</div><p>본청의 전화가 오면 20초 안에 받아. 문책 위험이 100에 도달하면 해임돼.</p>' +
-      '<p>과밀 근거는 65초간 유효해. 카메라가 가려지면 3·4소대에 보고를 요청해.</p>'
+      '</div><p>본청 전화는 20초 안에 받으세요. 문책 위험이 100에 도달하면 해임됩니다.</p>' +
+      '<p>과밀 근거는 65초간 유효합니다. 카메라가 가려지면 3·4소대에 보고를 요청하세요.</p>'
   }
   if (g.paused) phone.querySelectorAll('button').forEach((b) => (b.disabled = true))
 }

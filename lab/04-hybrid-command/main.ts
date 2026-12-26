@@ -47,13 +47,13 @@ function bootstrap(): void {
       <div class="intro">
         <div class="dateline">2008. 06. 10　20:30 — 21:00</div>
         <h1>지휘차와<br><em>아스팔트</em></h1>
-        <p>교대까지 5분. 세 구역의 인파를 분산하고<br>12명의 대원과 함께 고립된 사람들을 구해.</p>
+        <p>교대까지 5분. 세 구역의 인파를 분산하고<br>대원 12명과 함께 고립된 사람들을 구하세요.</p>
         <button id="btn-start-op" type="button" class="primary">작전 시작 <kbd>Enter</kbd><span>→</span></button>
       </div>
       <div class="briefing-steps">
-        <div><b>01</b><span><strong>지휘차</strong>서측에 사선 유도를 지시해.</span></div>
-        <div><b>02</b><span><strong>현장 출동</strong>경보가 울리면 구역 번호 1 · 2 · 3</span></div>
-        <div><b>03</b><span><strong>살수 저지</strong>본부 압박 100% 전에 H로 보류를 요청해.</span></div>
+        <div><b>01</b><span><strong>지휘차</strong>서측에 사선 유도를 지시하세요.</span></div>
+        <div><b>02</b><span><strong>현장 출동</strong>경보가 울리면 구역 번호(1~3)를 누르세요.</span></div>
+        <div><b>03</b><span><strong>살수 저지</strong>본부 압박이 100%가 되기 전에 H로 보류를 요청하세요.</span></div>
       </div>
     </section>
 
@@ -65,11 +65,11 @@ function bootstrap(): void {
           <div class="track"><i id="completion"></i></div>
         </div>
         <div class="injury-box"><span>부상 인원</span><b id="injury-readout"></b></div>
-        <div id="hq" title="본부 압박이 100%가 되면 살수차가 작동해.">
+        <div id="hq" title="본부 압박이 100%에 도달하면 살수가 시작됩니다.">
           <span>본부 압박</span><b id="hq-pct">18%</b>
           <div class="track"><i id="hq-bar-fill"></i></div>
         </div>
-        <button id="btn-hq-defer" type="button" title="보고서 1건으로 압박을 28%p 낮추고 18초 동안 살수를 보류해.">
+        <button id="btn-hq-defer" type="button" title="보고서 1건으로 압박을 28%p 낮추고 18초간 살수를 보류합니다.">
           <kbd>H</kbd> 살수 보류 <span id="calm-badge"></span>
         </button>
         <div class="tools">
@@ -103,7 +103,7 @@ function bootstrap(): void {
               <button id="btn-side-restrain" type="button"><kbd>E</kbd> 제지 · 진정</button>
             </div>
             <div id="earpiece-strip">
-              <strong>소대 무전</strong> <span>버튼을 눌러 지시 변경</span>
+              <strong>소대 무전</strong> <span>1~3 / F1~F3 지시 변경</span>
               <button id="ear-west" type="button"></button>
               <button id="ear-center" type="button"></button>
               <button id="ear-east" type="button"></button>
@@ -119,24 +119,24 @@ function bootstrap(): void {
       </main>
       <footer><button id="radio-banner" type="button" title="무전 기록과 조작법 보기">
         <span class="signal" aria-hidden="true"></span><strong id="radio-speaker"></strong>
-        <span id="radio-text"></span><span class="history">무전 기록  ↗</span>
+        <span id="radio-text"></span><span id="order-hint"></span><span class="history">무전 기록  ↗</span>
       </button></footer>
     </div>
     <div id="pause-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="일시정지">
       <section class="pause-card">
-        <h2>일시정지</h2><p>압박 100%에 살수 개시. 시민 12명 또는 대원 7명이 다쳐도 작전이 끝나.</p>
+        <h2>일시정지</h2><p>본부 압박이 100%에 도달하면 살수가 시작됩니다. 시민 12명 또는 대원 7명이 다쳐도 작전이 끝납니다.</p>
         <div class="guides">
           <section><h3>지휘차</h3>
-            <p><kbd>F1 ~ F3</kbd> 소대 지시 변경</p>
-            <p>전열 고수로 통제선 회복, 사선 유도로 인파 분산. 압착이 높으면 통로를 잠깐 열어.</p>
-            <p><kbd>B</kbd> 차벽으로 인파 55%를 중앙으로 돌려. 귀가가 시작되면 후방 개방.</p>
+            <p><kbd>1~3</kbd> 출동　<kbd>F1~F3</kbd> 소대 지시 변경</p>
+            <p>전열 고수로 통제선을 회복하고 사선 유도로 인파를 분산합니다. 압착이 높으면 잠시 통로를 여세요.</p>
+            <p><kbd>B</kbd> 차벽으로 인파의 55%를 중앙으로 돌립니다. 귀가가 시작되면 후방을 여세요.</p>
             <p><kbd>H</kbd> 보고서 1건으로 압박 28%p 감소, 살수 18초 보류.</p>
           </section>
           <section><h3>현장</h3>
-            <p><kbd>1 ~ 3</kbd> 출동　<kbd>WASD</kbd> 이동</p>
-            <p>마우스로 방패를 비스듬히 세우고 인파와 닿기 직전 <kbd>Shift</kbd>로 결속해.</p>
+            <p><kbd>WASD</kbd> 이동</p>
+            <p>마우스로 방패를 기울이고 인파와 닿기 직전 <kbd>Shift</kbd>로 결속하세요.</p>
             <p><kbd>Space</kbd> 구조 후 아래쪽 구호소로 이동<br><kbd>E</kbd> 고참 제지 또는 대열 진정</p>
-            <p><kbd>F1 ~ F3</kbd> 무전　<kbd>Tab</kbd> 복귀</p>
+            <p><kbd>1~3 / F1~F3</kbd> 무전　<kbd>Tab</kbd> 복귀</p>
           </section>
         </div>
         <h3>무전 기록</h3><div id="radio-log-list"></div>
@@ -252,6 +252,7 @@ function bootstrap(): void {
   const modeBadgeEl = document.getElementById('mode-badge')!;
   const radioBannerEl = document.getElementById('radio-banner')!;
   const radioSpeakerEl = document.getElementById('radio-speaker')!;
+  const orderHintEl = document.getElementById('order-hint')!;
   const radioTextEl = document.getElementById('radio-text')!;
   const hqPctEl = document.getElementById('hq-pct')!;
   const hqBarFillEl = document.getElementById('hq-bar-fill')!;
@@ -567,8 +568,8 @@ function bootstrap(): void {
   });
 
   function updateAdvice(): void {
-    let title = '세 구역의 압착을 관리해';
-    let detail = '전열 고수로 통제선을 회복하고, 사선 유도로 옆 구역에 인파를 분산해.';
+    let title = '세 구역 압착 관리';
+    let detail = '전열 고수로 통제선을 회복하고 사선 유도로 인파를 분산하세요.';
     const sectors = SECTOR_ORDER.map((id) => state.sectors[id]);
     const urgent = sectors
       .filter((s) => s.flashpoint)
@@ -578,14 +579,14 @@ function bootstrap(): void {
     if (state.hq.escalation >= 75 && state.hq.deferTimer <= 0) {
       title = '본부 살수 임박';
       detail = state.fieldCalmEvidence
-        ? 'H로 보고서 1건을 보내 살수를 18초간 보류해.'
-        : '현장 사건을 해결해 보고서를 확보하고 H로 살수를 보류해.';
+        ? 'H로 보고서 1건을 보내면 살수를 18초간 보류합니다.'
+        : '현장 사건을 해결해 보고서를 확보하고 H로 살수를 보류하세요.';
     } else if (danger) {
       title = danger.name + ' 압착 위험';
-      detail = '통로를 잠깐 열어. 통제선이 55% 아래로 내려가면 본부 압박이 올라가.';
+      detail = '잠시 통로를 여세요. 통제선이 55% 미만이면 본부 압박이 오릅니다.';
     } else if (retreat) {
       title = retreat.platoonName + ' 통제선 후퇴';
-      detail = '전열 고수로 통제선을 회복해. 통제선이 55% 미만이면 본부 압박이 올라가.';
+      detail = '전열 고수로 통제선을 회복하세요. 55% 미만이면 본부 압박이 오릅니다.';
     } else if (urgent) {
       const fp = urgent.flashpoint!;
       title = `[${urgent.index + 1}] ${fp.title} · ${incidentSeconds(urgent)}초`;
@@ -594,14 +595,14 @@ function bootstrap(): void {
       title = '1소대 · 서측 계단';
       detail =
         state.sectors.west.doctrine === 'hold'
-          ? '서측에 사선 유도를 지시해. 인파가 중앙으로 분산돼.'
-          : '경보가 울리면 지도의 해당 구역을 눌러 4소대와 함께 출동해.';
+          ? '서측에 사선 유도를 지시하면 인파가 중앙으로 분산됩니다.'
+          : '경보가 울리면 지도에서 해당 구역을 눌러 4소대와 출동하세요.';
     } else if (state.act === 3) {
       title = '귀가 행렬 진입';
-      detail = '차벽을 후방으로 이동해 양쪽 퇴로를 열고, 본부 압박을 확인해.';
+      detail = '차벽을 후방으로 옮겨 양쪽 퇴로를 열고 본부 압박을 확인하세요.';
     } else if (state.stats.flashpointsResolved) {
       title = `사건 ${state.stats.flashpointsResolved}건 해결 · 보고서 ${state.fieldCalmEvidence}건`;
-      detail = '본부 압박이 높아지면 H로 살수를 보류해. 통제선은 55% 이상 유지해.';
+      detail = '본부 압박이 높아지면 H로 살수를 보류하세요. 통제선은 55% 이상 유지하세요.';
     }
     tipTitle.textContent = title;
     tip.textContent = detail;
@@ -635,10 +636,12 @@ function bootstrap(): void {
     if (topMsg) {
       radioSpeakerEl.textContent = `[${topMsg.speaker}]`;
       radioTextEl.textContent = topMsg.text;
+      orderHintEl.textContent = state.elapsed - topMsg.elapsed <= 5 ? topMsg.hint ?? '' : '';
       radioBannerEl.className = `radio-banner ${topMsg.urgent ? 'urgent' : ''}`;
 
       if (topMsg.id !== lastSeenRadioId) {
         lastSeenRadioId = topMsg.id;
+        if (topMsg.voice) audio.speak(topMsg.voice);
         if (topMsg.channel === 'hq' && topMsg.urgent) {
           audio.playHotlineRing();
         } else {
@@ -651,6 +654,7 @@ function bootstrap(): void {
     if (state.stats.justDeflects > lastJustDeflectCount) {
       lastJustDeflectCount = state.stats.justDeflects;
       audio.playShieldClash(true);
+      audio.speak('brace');
     }
 
     if (!field) {
@@ -698,7 +702,7 @@ function bootstrap(): void {
         const s = state.sectors[id];
         const alert = s.flashpoint ? ` · ${incidentSeconds(s)}초` : '';
         earBtns[id].textContent =
-          `F${s.index + 1}　${s.platoonName}　${DOCTRINE_LABELS[s.doctrine]}　압착 ${Math.round(s.crushPressure)}%${alert}`;
+          `${s.index + 1}/F${s.index + 1} ${s.platoonName}　${DOCTRINE_LABELS[s.doctrine]}　압착 ${Math.round(s.crushPressure)}%${alert}`;
         earBtns[id].className =
           `${s.crushPressure >= 78 || s.flashpoint ? 'alert' : ''} ${id === m.sectorId ? 'here' : ''}`;
       }
@@ -730,20 +734,20 @@ function bootstrap(): void {
       );
       const move = mobile.matches ? '도로를 눌러' : 'WASD나 클릭으로';
       if (m.escortingIds.length && !near.length) {
-        microFpBox.textContent = `${m.escortingIds.length}명 호송 중. 아래쪽 구호소에 닿으면 구조 완료.`;
+        microFpBox.textContent = `${m.escortingIds.length}명 호송 중. 아래쪽 구호소에 도착하면 구조가 완료됩니다.`;
       } else if (near.length) {
         microFpBox.textContent =
           fp?.type === 'senior_rage'
-            ? '가까이 왔어. E를 눌러 고참을 제지해.'
-            : `Space로 ${near.length}명을 구조하고 아래쪽 구호소로 이동해.`;
+            ? 'E를 눌러 고참을 제지하세요.'
+            : `Space로 ${near.length}명을 구조하고 아래쪽 구호소로 이동하세요.`;
       } else if (fp) {
         microFpBox.textContent =
           fp.type === 'senior_rage'
-            ? `${move} 빨간 표시에 다가가서 E로 제지해.`
-            : `${move} 구조 대상에 접근해 Space를 눌러. 구호소 도착 ${fp.rescuedCount}/${fp.targetCount}명.`;
+            ? `${move} 빨간 표시에 접근해 E로 제지하세요.`
+            : `${move} 구조 대상에 접근해 Space를 누르세요. 구호소 도착 ${fp.rescuedCount}/${fp.targetCount}명.`;
       } else {
         microFpBox.textContent =
-          '아래쪽 구호소까지 내려가 Tab으로 복귀해. 다른 구역은 무전으로 지시할 수 있어.';
+          '아래쪽 구호소에서 Tab으로 복귀하세요. 다른 구역은 무전으로 지휘할 수 있습니다.';
       }
     }
 

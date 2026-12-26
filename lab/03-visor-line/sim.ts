@@ -1,3 +1,4 @@
+import { fieldLines, type FieldCue } from '../field-lines';
 import type {
   EndingOutcome,
   EndingSummary,
@@ -174,12 +175,15 @@ export function createSim(options: CreateSimOptions = {}): SimState {
     callout: options.autoStart
       ? {
           speaker: '소대장',
-          text: '1열, 방패 세워! 마우스나 방향키로 밀려오는 쪽을 막아!',
+          text: fieldLines.locked[0],
+          voice: 'locked',
           ttl: 5.0,
           urgent: false,
         }
       : null,
-    feedbackBanner: null,
+    feedbackBanner: options.autoStart
+      ? { text: '마우스나 방향키로 방패를 기울이세요', tone: 'warn', ttl: 4 }
+      : null,
 
     stats: {
       deflectedCount: 0,
@@ -219,11 +223,19 @@ export function startGame(state: SimState, mode?: GameMode): void {
   Object.assign(state, next);
 }
 
-function setCallout(state: SimState, speaker: SpeakerRole, text: string, ttl = 4.0, urgent = false): void {
+function setCallout(
+  state: SimState,
+  speaker: SpeakerRole,
+  line: string | { voice: FieldCue },
+  ttl = 4.0,
+  urgent = false,
+): void {
   if (state.callout && state.callout.urgent && state.callout.speaker !== speaker && !urgent && state.callout.ttl > 1.2) {
     return;
   }
-  state.callout = { speaker, text, ttl, urgent };
+  state.callout = typeof line === 'string'
+    ? { speaker, text: line, ttl, urgent }
+    : { speaker, text: fieldLines[line.voice][0], voice: line.voice, ttl, urgent };
 }
 
 function setFeedback(state: SimState, text: string, tone: 'good' | 'warn' | 'bad', ttl = 1.4): void {
@@ -278,13 +290,7 @@ export function triggerTaejunWindup(state: SimState, duration = 3.4): boolean {
   state.taejun.maxTimer = duration;
   state.taejun.restrainProgress = 0;
   state.taejun.rage = 100;
-  setCallout(
-    state,
-    '박태준',
-    '비켜 봐, 지훈아! 저 녀석 내가 가만 안 둬!',
-    duration,
-    true,
-  );
+  setCallout(state, '박태준', { voice: 'fury' }, duration, true);
   return true;
 }
 
@@ -295,13 +301,7 @@ export function triggerMinsuBuckle(state: SimState, duration = 3.6): boolean {
   state.minsu.maxTimer = duration;
   state.minsu.braceProgress = 0;
   state.minsu.panic = 100;
-  setCallout(
-    state,
-    '김민수',
-    '방패 끝을 잡혔어. 지훈아, 어깨 좀 잡아 줘!',
-    duration,
-    true,
-  );
+  setCallout(state, '김민수', { voice: 'caught' }, duration, true);
   return true;
 }
 
@@ -327,8 +327,8 @@ export function spawnFallenPerson(
   };
   setCallout(
     state,
-    '의무병',
-    `3번, 발밑에 ${label}! 인파가 물러나면 끌어당겨!`,
+    '구호조',
+    `3번, 발밑에 ${label}! 문 열어! 안으로 당겨!`,
     4.5,
     true,
   );
@@ -403,7 +403,7 @@ function resolveThreatImpact(
       if (state.taejun.state === 'steady') {
         state.taejun.rage = clamp(state.taejun.rage + 16, 0, 100);
       }
-      setFeedback(state, '플래시! 방패를 위로 들어', 'warn', 1.4);
+      setFeedback(state, '플래시 · 방패를 위로 드세요', 'warn', 1.4);
       events.push({
         type: 'impact',
         result: 'blinded_flash',
@@ -477,7 +477,7 @@ function resolveThreatImpact(
         state.taejun.rage = clamp(state.taejun.rage + 18, 0, 100);
       }
       addScratch(state, threat.laneX * 0.5, 0.45, 0.75);
-      setFeedback(state, '생수병에 맞았어! 방패를 위로 들어', 'bad', 1.4);
+      setFeedback(state, '생수병 피격 · 방패를 위로 드세요', 'bad', 1.4);
       events.push({
         type: 'impact',
         result: 'bottle_hit',
@@ -537,7 +537,7 @@ function resolveThreatImpact(
       state.fallen.crushTimer = Math.max(0, state.fallen.crushTimer - 1.2);
     }
     addScratch(state, threat.laneX * 0.5, -0.3, 0.85);
-    setFeedback(state, '구조 중 충돌! 인파가 빠질 때를 노려', 'bad', 1.5);
+    setFeedback(state, '구조 중 충돌 · 인파가 빠질 때 구조하세요', 'bad', 1.5);
     events.push({
       type: 'impact',
       result: 'vulnerable_hit',
@@ -627,13 +627,13 @@ function resolveThreatImpact(
     state.impactShake = Math.max(state.impactShake, 0.28);
     state.impactPushX = sx < 0 ? 0.18 : -0.18;
     addScratch(state, clamp(sx * 0.6, -0.7, 0.7), 0, 0.38);
-    setFeedback(state, '인파를 흘려보냈어', 'good', 1.1);
+    setFeedback(state, '인파를 흘려보냈습니다', 'good', 1.1);
   } else if (result === 'braced') {
     state.respiration = clamp(state.respiration + 6, 0, 100);
     state.impactShake = Math.max(state.impactShake, 0.48);
     state.impactPushY = 0.22;
     addScratch(state, threat.laneX * 0.45, 0, 0.55);
-    setFeedback(state, '버텼어', 'good', 1.1);
+    setFeedback(state, '버티기 성공', 'good', 1.1);
   } else {
     state.stats.flatHitCount++;
     state.respiration = clamp(state.respiration + 9, 0, 100);
@@ -651,8 +651,8 @@ function resolveThreatImpact(
     setFeedback(
       state,
       result === 'exposed_hit'
-        ? '반대쪽이야! 밀려오는 쪽을 막아'
-        : '직격! 방패를 기울이거나 버텨',
+        ? '인파가 밀려오는 쪽을 막으세요'
+        : '직격 · 방패를 기울이거나 버티세요',
       'bad',
       1.4,
     );
@@ -681,7 +681,7 @@ export function buildEndingSummary(state: SimState, outcome: EndingOutcome): End
   if (outcome === 'line_collapsed') {
     newspaperKind = 'line_broken';
     headline = '세종로 1열 붕괴… 빗길에 뒤엉킨 방패';
-    subhead = '1열 3번 대원이 균형을 잃으며 대열이 무너졌다. 뒤따르던 의무병들이 급히 현장에 뛰어들었다.';
+    subhead = '1열 3번 대원이 균형을 잃으며 대열이 무너졌다. 뒤따르던 구호조가 급히 현장에 뛰어들었다.';
   } else if (taejunStrikes > 0) {
     newspaperKind = 'brutality_scandal';
     headline = '시민 향해 휘두른 방패, 카메라에 잡혔다';
@@ -721,7 +721,7 @@ export function buildEndingSummary(state: SimState, outcome: EndingOutcome): End
   const bootsNote = s.failedRescueCount > 0
     ? `${s.rescuedCount}명을 구조했고 ${s.failedRescueCount}명은 인파에 깔려 다쳤다.`
     : s.rescuedCount > 0
-      ? `쓰러진 ${s.rescuedCount}명을 의무병에게 넘겼다.`
+      ? `쓰러진 ${s.rescuedCount}명을 구호조에 넘겼다.`
       : state.fallen ? '발밑에 쓰러진 사람에게 손이 닿지 않았다.' : '발밑에 쓰러진 사람은 없었다.';
 
   return {
@@ -771,7 +771,7 @@ function runDirector(state: SimState, events: SimEvent[]): void {
       } else if (state.beat === 3) {
         setCallout(
           state,
-          '의무병',
+          '구호조',
           '1열, 발밑 잘 봐! 넘어지는 사람부터 끌어내!',
           5.0,
           true,
@@ -792,17 +792,14 @@ function runDirector(state: SimState, events: SimEvent[]): void {
   if (state.mode === 'story') {
     if (t >= 7.5 && !state.scriptedFlags.b1_minsu_talk) {
       state.scriptedFlags.b1_minsu_talk = true;
-      setCallout(state, '김민수', '지훈아… 방패 안쪽에 김이 너무 차서 앞이 하얗게 번져…', 4.0, false);
+      setCallout(state, '김민수', { voice: 'fog' }, 4.0, false);
     }
     if (t >= 16.0 && !state.scriptedFlags.b1_taejun_talk) {
       state.scriptedFlags.b1_taejun_talk = true;
-      setCallout(
-        state,
-        '박태준',
-        '계속 버티면 더 숨차. 잠잠할 때 F로 닦아.',
-        4.6,
-        false,
-      );
+      setCallout(state, '박태준', { voice: 'wipe' }, 4.6);
+      if (!state.feedbackBanner && state.wipeTimer <= 0) {
+        setFeedback(state, '잠잠할 때 F로 김을 닦으세요', 'warn', 2.5);
+      }
     }
   }
 
@@ -962,7 +959,11 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
   // Decay UI timers & camera feedback
   if (state.callout) {
     state.callout.ttl -= dt;
-    if (state.callout.ttl <= 0) state.callout = null;
+    if (state.callout.ttl <= 0) {
+      const reply = state.callout.voice === 'back';
+      state.callout = null;
+      if (reply) setCallout(state, '한지훈', { voice: 'fix' }, 1.2);
+    }
   }
   if (state.feedbackBanner) {
     state.feedbackBanner.ttl -= dt;
@@ -1032,8 +1033,8 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
         state.fallen = null;
         state.isReaching = false;
         state.posture = clamp(state.posture + 8, 0, 100);
-        setCallout(state, '의무병', `${rescuedLabel} 인계 완료! 숨 쉰다, 뒤로 빼! 3번 계속 방패 들어!`, 3.6, false);
-        setFeedback(state, `${rescuedLabel} 구조 성공! 의무병 인계`, 'good', 1.6);
+        setCallout(state, '구호조', { voice: 'allclear' }, 2.3, true);
+        setFeedback(state, `${rescuedLabel} 구조 성공! 구호조 인계`, 'good', 1.6);
         events.push({ type: 'fallen_rescued', kind: rescuedKind });
       }
     } else {
@@ -1050,7 +1051,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
         state.isReaching = false;
         state.respiration = clamp(state.respiration + 22, 0, 100);
         state.posture = clamp(state.posture - 10, 0, 100);
-        setCallout(state, '의무병', '안 돼, 발밑에 사람 깔렸다! 들것! 들것 앞으로!', 4.2, true);
+        setCallout(state, '구호조', '안 돼, 발밑에 사람 깔렸다! 들것! 들것 앞으로!', 4.2, true);
         setFeedback(state, '발밑 압착 사고 발생!', 'bad', 1.8);
         events.push({ type: 'fallen_crushed', kind: crushedKind });
       }
@@ -1125,7 +1126,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
       state.taejun.rage = 22;
       state.taejun.restrainProgress = 0;
       state.taejun.savedCount++;
-      setCallout(state, '박태준', '알았어. 줄 지킬게.', 3.2, false);
+      setCallout(state, '소대장', { voice: 'camera' }, 4.1, true);
       setFeedback(state, '박태준 제지', 'good', 1.3);
       events.push({ type: 'taejun_saved' });
     } else {
@@ -1141,14 +1142,14 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
           state,
           '소대장',
           separated
-            ? '박태준 강제 교대! 뒤로 빼! 3번, 좌측 빈자리까지 버텨!'
-            : '박태준, 방패 내려! 당장 대열로 돌아와!',
+            ? '박 상경 교대! 뒤로 빼! 3번, 왼쪽까지 받쳐!'
+            : { voice: 'broken' },
           4.5,
           true,
         );
         setFeedback(
           state,
-          separated ? '박태준 교대 · 왼쪽이 비었어' : '박태준이 시민에게 방패를 휘둘렀어',
+          separated ? '박태준 교대 · 왼쪽이 비었습니다' : '박태준이 시민에게 방패를 휘둘렀습니다',
           'bad',
           1.8,
         );
@@ -1181,7 +1182,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
       state.minsu.panic = 22;
       state.minsu.braceProgress = 0;
       state.minsu.savedCount++;
-      setCallout(state, '김민수', '헉… 헉… 살았다 지훈아, 네 어깨 꼭 붙들게!', 3.2, false);
+      setCallout(state, '김민수', { voice: 'relief' }, 3.2, true);
       setFeedback(state, '김민수 부축', 'good', 1.3);
       events.push({ type: 'minsu_saved' });
     } else {
@@ -1193,11 +1194,11 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
         setCallout(
           state,
           '소대장',
-          '1열 4번 김민수 인파에 휩쓸렸다! 구조조 투입! 3번 우측 뚫리지 않게 버텨!',
+          '1열 4번 김 이경 빨려 들어갔다! 구호조 투입! 3번 우측 뚫리지 않게 버텨!',
           4.6,
           true,
         );
-        setFeedback(state, '김민수 이탈 · 오른쪽이 비었어', 'bad', 1.9);
+        setFeedback(state, '김민수 이탈 · 오른쪽이 비었습니다', 'bad', 1.9);
         events.push({ type: 'minsu_separated' });
       }
     }
@@ -1223,7 +1224,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
       } else {
         state.posture = clamp(state.posture - 6, 0, 100);
         state.impactShake = Math.max(state.impactShake, 0.35);
-        setFeedback(state, '성급한 뒷걸음! 두 번째 호루라기(삑!)에 맞춰라!', 'warn', 1.3);
+        setFeedback(state, '너무 빠릅니다 · 두 번째 호루라기에 맞추세요', 'warn', 1.3);
         events.push({ type: 'backpedal_mistimed' });
       }
     } else if (state.whistle.timer <= 0) {
@@ -1259,7 +1260,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
       state.whistle.missedCount++;
       state.posture = clamp(state.posture - 15, 0, 100);
       state.impactShake = Math.max(state.impactShake, 0.65);
-      setCallout(state, '소대장', '1열 3번 발 늦었다! 구령에 맞춰 똑바로 물러서!', 3.2, true);
+      setCallout(state, '소대장', { voice: 'back' }, fieldLines.back[2] / 1000 + 0.06, true);
       setFeedback(state, '호루라기 박자 놓침 · 대열 흔들림!', 'bad', 1.5);
       events.push({ type: 'backpedal_missed' });
     }
@@ -1267,7 +1268,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
     // Pressed S with no whistle active
     state.posture = clamp(state.posture - 5, 0, 100);
     state.impactShake = Math.max(state.impactShake, 0.25);
-    setFeedback(state, '구령 전 단독 후퇴 금지! 호루라기 신호를 기다려라', 'warn', 1.2);
+    setFeedback(state, '후퇴 신호를 기다리세요', 'warn', 1.2);
     events.push({ type: 'backpedal_mistimed' });
   }
 
@@ -1295,7 +1296,7 @@ export function stepSim(state: SimState, dtRaw: number, input: SimInput): SimEve
   } else if (state.mode === 'story' && state.time >= state.storyDuration) {
     state.phase = 'epilogue';
     state.ending = buildEndingSummary(state, 'survived_bus');
-    setCallout(state, '소대장', '1열 전원 버스 탑승! 헬멧 벗어… 오늘 밤 다들 수고 많았다.', 6.0, true);
+    setCallout(state, '소대장', { voice: 'home' }, 6.0, true);
     events.push({ type: 'ending', outcome: 'survived_bus' });
   }
 

@@ -126,3 +126,84 @@ test('a field recording cannot silently survive an incompatible queued redeploym
   expect(b.session.game.events.at(-1)?.code).toBe('cancel')
   b.leave()
 })
+
+test('group protection chooses the nearest eligible detail inside the selection', () => {
+  const b = new Battle(new Sound({}))
+  b.reset(false, 0)
+  b.select([1, 3])
+  b.protect()
+  expect(b.session.game.training!.guard?.team).toBe(1)
+  expect(b.focus.selected).toBe(1)
+  expect(b.focus.group).toBeUndefined()
+  b.leave()
+
+  b.reset(false, 0)
+  b.select([0, 3])
+  for (const m of b.session.game.squads[3].members) m.injured = true
+  b.protect()
+  expect(b.session.game.training!.guard?.team).toBe(0)
+  b.leave()
+})
+
+test('group reinforcement respects existing reservations and narrows only on success', () => {
+  const b = new Battle(new Sound({}))
+  b.reset(false, 2)
+  b.session.game.training!.attention = 20
+  b.toggle()
+  b.halt()
+  b.reinforce()
+  b.select([0, 1])
+  expect(b.hud.snapshot().drill?.denied).toBeFalsy()
+  b.reinforce()
+  expect(b.session.actions.map(a => a.squad)).toEqual([1, 0])
+  expect(b.focus.selected).toBe(0)
+  expect(b.focus.group).toBeUndefined()
+  b.select([0, 1])
+  b.reinforce()
+  expect(b.session.actions).toHaveLength(2)
+  expect(b.focus.group).toEqual([0, 1])
+  b.leave()
+})
+
+test('only an eligible selected squad can request or confirm a risky call', () => {
+  const b = new Battle(new Sound({}))
+  b.reset(false, 3)
+  b.session.game.squads[3].rest = true
+  b.select([0, 3])
+  b.reinforce()
+  expect(b.session.game.training!.confirm).toBe(0)
+  expect(b.focus.selected).toBe(0)
+  expect(b.focus.group).toBeUndefined()
+  b.cancelPointer()
+  b.select([0, 3])
+  b.record()
+  expect(b.session.game.training!.recorder).toBeNull()
+  expect(b.focus.group).toEqual([0, 3])
+  b.leave()
+})
+
+test('a resting platoon does not take the group hint away from an available caller', () => {
+  const b = new Battle(new Sound({}))
+  b.reset(false, 2)
+  b.session.game.squads[1].rest = true
+  b.select([0, 1])
+  expect(b.hud.snapshot().drill?.hint).toContain('1소대에 지원')
+  b.reinforce()
+  expect(b.session.game.training!.support[0]?.squad).toBe(0)
+  expect(b.focus.selected).toBe(0)
+  b.leave()
+})
+
+test('an unavailable detail cannot take protection from outside the selection', () => {
+  const b = new Battle(new Sound({}))
+  b.reset(false, 0)
+  for (const id of [0, 2]) {
+    for (const m of b.session.game.squads[id].members) m.injured = true
+  }
+  b.select([0, 2])
+  b.protect()
+  expect(b.session.game.training!.guard).toBeNull()
+  expect(b.focus.group).toEqual([0, 2])
+  expect(b.session.phase).toBe('plan')
+  b.leave()
+})

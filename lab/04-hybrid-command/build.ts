@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fieldVoiceDefines } from '../field-pack';
 
 import { coverScene } from './cover';
 
@@ -12,6 +13,7 @@ export async function build(): Promise<string> {
     target: 'browser',
     format: 'iife',
     minify: true,
+    define: await fieldVoiceDefines(),
   });
 
   if (!result.success || result.outputs.length === 0) {

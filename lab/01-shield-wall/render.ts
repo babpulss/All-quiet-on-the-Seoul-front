@@ -655,10 +655,10 @@ function renderOfficerOnField(
   ctx.fillStyle = '#a3eba8';
   ctx.fillRect(-5, -10, 4, 20);
   // Role armband / gear indicator
-  if (officer.role === '구호병') {
+  if (officer.role === '구호조') {
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(-5, -9, 5, 5);
-  } else if (officer.role === '채증/무전병') {
+  } else if (officer.role === '채증조') {
     ctx.fillStyle = '#facc15';
     ctx.fillRect(-5, 4, 5, 5);
   } else if (officer.rank === '수경') {
@@ -747,6 +747,19 @@ function renderOfficerOnField(
     ctx.fillRect(-4, 9, 14, 3);
   }
 
+  if (officer.berserkWarning) {
+    ctx.save();
+    ctx.translate(6, 9);
+    ctx.rotate(-0.85 + Math.sin(t * 13) * 0.09);
+    ctx.fillStyle = '#090f18';
+    ctx.fillRect(-2, -2, 17, 4);
+    ctx.fillStyle = '#ffb393';
+    ctx.fillRect(3, -2, 12, 1);
+    ctx.fillStyle = '#32445c';
+    ctx.fillRect(-2, -3, 5, 6);
+    ctx.restore();
+  }
+
   // Column number tag on rear helmets for quick 1..6 swap readability
   if (row === 1) {
     ctx.rotate(-field.facing);
@@ -768,7 +781,7 @@ function renderOfficerOnField(
     ctx.fillStyle = '#93c5fd';
     ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`[E]각성 / [${col + 1}]교대`, pos.x, pos.y - 22);
+    ctx.fillText(`[E] 진정 / [${col + 1}] 교대`, pos.x, pos.y - 22);
   }
 }
 

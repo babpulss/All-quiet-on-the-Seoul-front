@@ -10,7 +10,7 @@ test('a 32-wide street has solid edges right beside each bus', () => {
   expect(open(40, 23)).toBe(false)
   expect(open(76.2, 23)).toBe(false)
 })
-test('five officers from multiple squads fit in 3 + 2 places and face the drawn direction', () => {
+test('five officers from multiple squads fit in 3 + 2 places and face south from either drag direction', () => {
   const g = create(1, false),
     ids = [0, 5, 18, 23, 34]
   expect(g.squads).toHaveLength(3)
@@ -21,7 +21,12 @@ test('five officers from multiple squads fit in 3 + 2 places and face the drawn 
   expect(p.spots.map((s) => s.id).sort((a, b) => a - b)).toEqual(ids)
   expect(p.spots.map((s) => s.y)).toEqual([23, 23, 23, 21.68, 21.68])
   expect(p.spots.map((s) => s.x)).toEqual([58.68, 60, 61.32, 59.34, 60.66])
-  expect(Math.cos(plan(g, ids, b, a).angle)).toBeCloseTo(-1)
+  expect(plan(g, ids, b, a)).toEqual(p)
+  for (const end of [{ x: 62, y: 21 }, { x: 62, y: 26 }, { x: 58, y: 27 }]) {
+    const forward = plan(g, ids, a, end, true)
+    expect(plan(g, ids, end, a, true)).toEqual(forward)
+    expect(Math.cos(forward.angle)).toBeGreaterThanOrEqual(0)
+  }
 })
 test('each preview uses only selected positions and refused orders preserve every target', () => {
   const g = create(1, false)

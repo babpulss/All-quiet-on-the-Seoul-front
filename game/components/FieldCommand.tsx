@@ -96,9 +96,9 @@ export function Platoons({ client }: { client: Campaign }) {
         {t.hasWards && (
           <button
             id="protect"
-            disabled={!!h.group}
+            disabled={t.guardSquad < 0}
             data-prompt={t.target === 'protect' || undefined}
-            title="선택한 소대로 원형 보호 · 인계"
+            title={t.guardSquad < 0 ? '보호 가능한 소대를 선택하세요' : t.guardSquad + 1 + '소대 · 원형 보호 · 인계'}
             onClick={() => battle.protect()}
             onContextMenu={e => {
               e.preventDefault()
@@ -115,7 +115,7 @@ export function Platoons({ client }: { client: Campaign }) {
               id="reinforce"
               disabled={!!t.denied}
               data-prompt={t.target === 'reinforce' || undefined}
-              title={t.denied || active + '에 12명 증원 · 주목도 +16'}
+              title={t.denied || t.callSquad + 1 + '소대에 12명 증원 · 주목도 +16'}
               className={t.fatalCall ? 'danger' : ''}
               onClick={() => battle.reinforce()}
             >
@@ -265,7 +265,7 @@ export function Radio({ battle }: { battle: Battle }) {
                 data-prompt={t.target === 'captureEvidence' || undefined}
                 disabled={!t.canRecord}
                 onClick={() => battle.record()}
-                title="중앙 확보 후 현장 소대 선택 · 8초간 전열에서 빠짐"
+                title={t.canRecord ? t.recordSquad + 1 + '소대 · 8초간 채증' : '중앙 확보 후 현장 소대 선택 · 8초간 전열에서 빠짐'}
               >
                 <kbd>E</kbd>
                 {t.recordPlan >= 0

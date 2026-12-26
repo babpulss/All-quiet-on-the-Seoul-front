@@ -26,13 +26,13 @@ export function headline(success:boolean,turned:boolean,away:number,damage:Damag
 }
 function assessment(g:Game,count:number) {
   const failure=(title:string,reason:string)=>({success:false,title,reason})
-  if(g.end==='dismissed')return failure('세종로 현장 지휘관 경질','주목도 100에 도달해 지휘권을 잃었다.')
-  if(g.end==='isolated')return failure('중앙 고립 대원 구조 중단','고립 대원의 결속이 무너졌다.')
-  if(g.end==='collapse')return failure(headline(false,g.turned,g.homes,g.damage),'전 거점 상실이 10초간 이어졌다.')
+  if(g.end==='dismissed')return failure('세종로 현장 지휘관 경질','주목도가 100에 도달해 지휘권을 잃었습니다.')
+  if(g.end==='isolated')return failure('중앙 고립 대원 구조 중단','고립 대원의 결속이 무너졌습니다.')
+  if(g.end==='collapse')return failure(headline(false,g.turned,g.homes,g.damage),'모든 거점을 잃은 채 10초가 지났습니다.')
   const t=g.training
-  if(t?.operation&&t.home<t.total)return failure('교대까지 복귀 못 한 대원들','교대 전에 고립 대원 전원을 구호소로 호송하라.')
-  if(t?.operation&&t.evidence!=='published')return failure('중앙 구조 현장 기록 미공개','교대 전에 중앙 기록을 공개하라.')
-  if(g.end!=='time'||count<2)return failure(headline(false,g.turned,g.homes,g.damage),'교대 시각에 두 곳을 확보하지 못했다.')
+  if(t?.operation&&t.home<t.total)return failure('교대까지 복귀 못 한 대원들','교대 전에 고립 대원 전원을 구호소로 호송하세요.')
+  if(t?.operation&&t.evidence!=='published')return failure('중앙 구조 현장 기록 미공개','교대 전에 중앙 기록을 공개하세요.')
+  if(g.end!=='time'||count<2)return failure(headline(false,g.turned,g.homes,g.damage),'교대 시각에 거점 두 곳을 확보하지 못했습니다.')
   return {success:true,title:headline(true,g.turned,g.homes,g.damage),reason:''}
 }
 

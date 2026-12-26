@@ -1,6 +1,8 @@
+import type { FieldCue } from '../field-lines';
+
 export type Rank = '이경' | '일경' | '상경' | '수경';
 
-export type Role = '방패수' | '고참방패' | '말년' | '구호병' | '채증/무전병';
+export type Role = '방패수' | '고참방패' | '말년' | '구호조' | '채증조';
 
 export type OfficerStatus = 'ok' | 'panic' | 'berserk' | 'injured' | 'disciplined';
 
@@ -131,6 +133,7 @@ export interface SoundEvent {
     | 'berserk_lunge'
     | 'swap';
   intensity?: number;
+  voice?: FieldCue;
 }
 
 export interface CommandQueueItem {

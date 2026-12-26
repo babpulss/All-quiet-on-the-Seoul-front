@@ -44,7 +44,7 @@ export function issueGroup(c:Session,moves:Move[]){
     for(const m of moves){
       if(m.kind!=='place'){corrected.push(m);continue}
       const line=resolveLine(c.game,m.line,m.squad)
-      if(!line)return '빈 도로에 대열을 지정하라'
+      if(!line)return '빈 도로에 대열을 지정하세요'
       corrected.push({...m,line})
     }
     moves=corrected

@@ -65,36 +65,36 @@ function direct(g:Game,s:Squad,c:Move){
   closeFormation(g,old)
 }
 export function reason(g:Game,c:Command,publishing=false){
-  if(g.end)return '작전이 끝났어'
+  if(g.end)return '작전이 끝났습니다'
   if(c.kind==='escort'){
     const t=g.training
-    if(!t||t.lesson===0&&c.area!==0)return '서측으로 호송하라'
+    if(!t||t.lesson===0&&c.area!==0)return '서측으로 호송하세요'
     if(t.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '전원 출구 통과'
-    if(t.lesson===2&&!t.joined)return '지원 분대를 먼저 합류시켜라'
-    if(t.lesson===3&&!t.operation&&!publishing&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하라'
-    if(t.lesson===0)return readyToEscort(g)?'':'네 명을 먼저 보호하라'
-    if(!t.guard&&closestTeam(g)<0)return '보호할 소대를 배치하라'
+    if(t.lesson===2&&!t.joined)return '지원 분대가 합류할 때까지 기다리세요'
+    if(t.lesson===3&&!t.operation&&!publishing&&t.evidence!=='published')return '중앙 구조 기록을 먼저 공개하세요'
+    if(t.lesson===0)return readyToEscort(g)?'':'네 명을 먼저 보호하세요'
+    if(!t.guard&&closestTeam(g)<0)return '보호할 소대를 배치하세요'
     return ''
   }
-  if(c.kind==='cancelBus')return g.bus.used||g.bus.slot<0?'취소할 차량이 없어':''
+  if(c.kind==='cancelBus')return g.bus.used||g.bus.slot<0?'취소할 차량이 없습니다':''
   if(c.kind==='bus'){
-    if(c.slot!==0&&c.slot!==1)return '정차 위치를 골라 줘'
-    if(g.bus.used)return '지원 버스를 이미 사용했어'
+    if(c.slot!==0&&c.slot!==1)return '정차 위치를 선택하세요'
+    if(g.bus.used)return '지원 버스를 이미 사용했습니다'
     if(g.bus.slot>=0)return '버스 출발 대기 중'
     return ''
   }
   const s=g.squads[c.squad]
-  if(!s)return '소대를 선택해 줘'
+  if(!s)return '소대를 선택하세요'
   if(c.kind==='protect'){
     if(!g.training||g.training.people.every(p=>p.state==='gone'||p.rescueGate!==undefined))return '구조 대상 없음'
-    if(s.site!==1&&!g.training.guard?.guards.length&&!validLine(g,supportLine(g,1,s.id)))return '진입할 공간이 없다'
+    if(s.site!==1&&!g.training.guard?.guards.length&&!validLine(g,supportLine(g,1,s.id)))return '진입할 공간이 없습니다'
     return ''
   }
-  if(c.kind==='place'||c.kind==='rest')return resolveLine(g,c.kind==='rest'?restLine(c.squad):c.line,c.squad)?'':'빈 도로에 대열을 지정하라'
-  if(c.kind!=='support')return '지원할 곳을 선택해 줘'
-  if(!Number.isInteger(c.area)||!areas[c.area])return '거점을 골라 줘'
+  if(c.kind==='place'||c.kind==='rest')return resolveLine(g,c.kind==='rest'?restLine(c.squad):c.line,c.squad)?'':'빈 도로에 대열을 지정하세요'
+  if(c.kind!=='support')return '지원할 곳을 선택하세요'
+  if(!Number.isInteger(c.area)||!areas[c.area])return '거점을 선택하세요'
   if(s.site===c.area)return ''
-  return validLine(g,supportLine(g,c.area,s.id))?'':'뒤에 설 자리가 없어'
+  return validLine(g,supportLine(g,c.area,s.id))?'':'뒤에 설 자리가 없습니다'
 }
 export function order(g:Game,c:Command):string{
   const error=reason(g,c)

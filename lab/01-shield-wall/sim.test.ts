@@ -50,7 +50,25 @@ function deploy(index: 0 | 1 | 2 = 0) {
 }
 
 describe('탑승과 정비', () => {
-  test('2×6 편성에서 구호병과 무전병은 후열에서만 지원한다', () => {
+  test('정비 대상의 계급에 맞춰 복창하고 출동과 쇄도 무전은 조작 안내와 분리한다', () => {
+    const g = createCampaignState();
+    for (const [rank, voice] of [['이경', 'correct'], ['수경', 'weary']] as const) {
+      const officer = getAllOfficers(g).find(o => o.rank === rank)!;
+      const row = g.formation[0].includes(officer) ? 0 : 1;
+      const col = g.formation[row].indexOf(officer);
+      const response = applyMaintenanceAction(g, 'warn_senior', { row, col });
+      expect(response.voice).toBe(voice);
+      expect(g.busLogs[0]).toBe(response.message);
+      expect(g.busLogs[0]).toContain(rank === '이경' ? '시정하겠습니다!' : '어, 챙겨라.');
+    }
+    const field = startMission(g);
+    expect(field.radioLog[0]).toContain('방석모 착용! 하차!');
+    triggerSurgeWave(g, 0.8);
+    expect(field.radioLog[0]).toContain('뒷줄 받쳐');
+    expect(field.radioLog.join(' ')).not.toMatch(/Shift|우클릭|\[E\]|%/);
+  });
+
+  test('2×6 편성에서 구호조와 채증조는 후열에서만 지원한다', () => {
     const s = createCampaignState();
     expect(s.formation.map((row) => row.length)).toEqual([6, 6]);
     expect(new Set(getAllOfficers(s).map((o) => o.id)).size).toBe(12);
@@ -128,6 +146,8 @@ describe('현장 조작', () => {
     expect(gateDistance(field, target)).toBeLessThan(GATE_SNATCH_RANGE);
     expect(triggerShieldGate(game)).toBe(true);
     expect(target.state).toBe('pulling');
+    expect(game.soundEvents.filter(ev => ev.voice === 'gate')).toHaveLength(1);
+    expect(field.radioLog[0]).toContain('안으로 당겨');
     for (let i = 0; i < 96; i++) step(game, {}, 35);
     expect(target.state).toBe('rescued');
     expect(field.rescuedCount).toBe(1);
@@ -149,6 +169,8 @@ describe('현장 조작', () => {
       }
     }
     expect(good.field.justDeflectCount).toBe(1);
+    expect(good.game.soundEvents.filter(ev => ev.voice === 'brace')).toHaveLength(1);
+    expect(early.game.soundEvents.some(ev => ev.voice === 'brace')).toBe(false);
     expect(early.field.justDeflectCount).toBe(0);
     expect(good.field.fy).toBeLessThan(early.field.fy);
     expect(early.field.fy).toBeLessThan(open.field.fy);
@@ -172,6 +194,8 @@ describe('현장 조작', () => {
     expect(game.formation[1][1].status).toBe('ok');
     expect(senior.berserkWarning).toBe(false);
     expect(field.restrainSaves).toBe(1);
+    expect(game.soundEvents.at(-1)?.voice).toBe('camera');
+    expect(field.radioLog[0]).toContain('박 상경! 단봉 넣어!');
     expect(triggerRestrainWhistle(game)).toBe(false);
   });
 

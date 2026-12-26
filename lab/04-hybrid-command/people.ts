@@ -153,7 +153,8 @@ export function subject(c: Brush, ent: MicroSpecialEntity, t: number) {
   if (ent.kind !== 'trapped_civilian') {
     c.save();
     c.translate(x, y);
-    if (!ent.escorted && ent.kind === 'raging_senior') c.translate(0, Math.sin(t * 8) * 2);
+    const raised = !ent.escorted && ent.kind === 'raging_senior';
+    if (raised) c.translate(0, Math.sin(t * 8) * 2);
     if (ent.escorted) c.scale(0.75, 0.75);
     officer(
       c,
@@ -164,6 +165,13 @@ export function subject(c: Brush, ent: MicroSpecialEntity, t: number) {
       false,
       Math.sin(8 * t),
     );
+    if (raised) {
+      c.translate(7, -5);
+      c.rotate(.65 + Math.sin(t * 8) * .12);
+      block(c, -1.7, -16, 3.4, 18, '#090f18');
+      block(c, 1, -16, 1, 13, '#efa68c');
+      oval(c, 0, 0, 2.6, 2.4, '#263949');
+    }
     c.restore();
     return;
   }

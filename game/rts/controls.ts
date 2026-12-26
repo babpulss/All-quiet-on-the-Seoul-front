@@ -61,26 +61,20 @@ export class Camera {
     return groundAt({ x: (p.x - this.x) / this.scale, y: (p.y - this.y) / this.scale })
   }
 }
-export function box(g: Game, c: Camera, a: Point, b: Point) {
-  const hit = g.officers
-    .filter((m) => {
-      const p = c.screen(m),
-        y = p.y - 15 * p.scale
-      return (p.x - a.x) * (p.x - b.x) <= 0 && (y - a.y) * (y - b.y) <= 0
-    })
-    .map((m) => m.id)
-  if (hit.length) return hit
+export function box(g: Game, c: Camera, a: Point, b: Point, append = false) {
+  const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y)
+  const centers: typeof g.officers = [], helmets: typeof g.officers = []
+  for (const m of g.officers) {
+    const p = c.screen(m)
+    if ((p.x - a.x) * (p.x - b.x) > 0) continue
+    const y = p.y - 15 * p.scale
+    if (y >= top && y <= bottom) centers.push(m)
+    else if (p.y - 46 * p.scale <= bottom && p.y >= top) helmets.push(m)
+  }
   // A shallow box on visible helmets can miss every torso in the projection.
-  return g.officers
-    .filter((m) => {
-      const p = c.screen(m)
-      return (
-        (p.x - a.x) * (p.x - b.x) <= 0 &&
-        p.y - 46 * p.scale <= Math.max(a.y, b.y) &&
-        p.y >= Math.min(a.y, b.y)
-      )
-    })
-    .map((m) => m.id)
+  const hits = centers.length ? centers : helmets
+  const preferReserves = !append && hits.some((m) => m.contact === 0)
+  return hits.filter((m) => !preferReserves || m.contact === 0).map((m) => m.id)
 }
 export function plan(g: Game, ids: number[], a: Point, b?: Point, append = false) {
   return deploy(

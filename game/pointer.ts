@@ -51,7 +51,7 @@ export function pointer(battle: Battle, e: PointerEvent<HTMLCanvasElement>) {
     e.preventDefault()
     if (focus.busMode) {
       const gap = slot(p)
-      if (gap < 0) battle.toastFor('점선 안이나 정차 위치를 눌러')
+      if (gap < 0) battle.toastFor('점선 안이나 정차 위치를 누르세요')
       else battle.send({ kind: 'bus', slot: gap })
       return
     }

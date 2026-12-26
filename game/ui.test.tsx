@@ -17,6 +17,20 @@ function render(c: Campaign) {
   return renderToStaticMarkup(<App client={c} />)
 }
 
+test('player-facing explanations use polite Korean while the mission order stays in command form', () => {
+  const c = new Campaign({})
+  expect(render(c)).toContain('무전이 끊겼습니다.')
+  expect(render(c)).toContain('고립된 4명을 서측으로 호송하라.')
+  c.open('sources')
+  const sources = render(c).split('id="sources"')[1].split('</section>')[0]
+  expect(sources).toContain('재구성했습니다.')
+  expect(sources).not.toMatch(/(?:이야|했어)\./)
+  c.open('guide')
+  const guide = render(c).split('id="guide"')[1].split('</section>')[0]
+  expect(guide).toContain('호송하세요.')
+  expect(guide).not.toMatch(/(?:하라|눌러라|한다|있다|없다)\./)
+})
+
 test('the title and settings render without opening media, a canvas context or a new game loop', () => {
   const c = new Campaign({})
   expect(render(c)).toContain('바로 지휘')

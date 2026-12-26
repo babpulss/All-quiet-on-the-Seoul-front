@@ -1,5 +1,8 @@
 import { intervene, interventionCost, mediate } from './incident'
 import type { Session } from './controller'
+import type { Focus } from './markers'
+import { closestTeam } from './protection'
+import { reason } from './sim'
 import { callError, publishRecord, recordError, requestSupport, startRecord, waitSeconds } from './support'
 import { signal, type Game } from './world'
 
@@ -37,6 +40,23 @@ export function forecast(c: Session, squad: number) {
   return { attention, denied, published, recording, response, called }
 }
 
+// Use the same recipient for button availability, keyboard orders and the field.
+export function fieldSquad(c: Session, f: Focus, action: 'call' | 'record' | 'protect') {
+  const { group, selected } = f
+  if (!group) return selected
+  if (action === 'protect') {
+    const available = group.filter(squad => !reason(c.game, { kind: 'protect', squad }))
+    return available.length ? closestTeam(c.game, available) : -1
+  }
+  // Prefer the most recently selected eligible squad. If none qualify, keep
+  // the current recipient so fieldOrder can report the actual refusal.
+  for (let i = group.length - 1; i >= 0; i--) {
+    const id = group[i]
+    if (action === 'call' ? !forecast(c, id).denied : !recordError(c.game, id)) return id
+  }
+  return selected
+}
+
 const attentionCost = (action: FieldAction) => (action === 'call' ? 16 : action === 'intervene' ? interventionCost : 0)
 
 function execute(g: Game, action: FieldAction, squad: number) {
@@ -58,13 +78,13 @@ export function fieldOrder(c: Session, action: FieldAction, squad: number) {
   if (action === 'record') {
     const error = recordError(g, squad)
     if (error) return error
-    if (plan.recording >= 0) return '이미 채증을 예약했다'
+    if (plan.recording >= 0) return '이미 채증을 예약했습니다'
   }
-  if (action === 'publish' && (t.evidence !== 'ready' || plan.published)) return '공개할 기록이 없다'
+  if (action === 'publish' && (t.evidence !== 'ready' || plan.published)) return '공개할 기록이 없습니다'
   if (action === 'call' && plan.denied) return plan.denied
   if (action === 'mediate' || action === 'intervene') {
-    if (t.incident?.phase !== 'open') return '진행 중인 위험 행동이 없다'
-    if (plan.response) return '이미 대응을 예약했다'
+    if (t.incident?.phase !== 'open') return '진행 중인 위험 행동이 없습니다'
+    if (plan.response) return '이미 대응을 예약했습니다'
   }
   const cost = attentionCost(action)
   const confirmed = cost > 0 && plan.attention + cost >= 100

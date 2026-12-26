@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fieldVoiceDefines } from '../field-pack';
 
 export async function build() {
   const file = (name: string) => join(import.meta.dir, name);
@@ -8,6 +9,7 @@ export async function build() {
       format: 'iife',
       target: 'browser',
       minify: true,
+      define: await fieldVoiceDefines(),
     }),
     Bun.file(file('style.css')).text(),
   ]);

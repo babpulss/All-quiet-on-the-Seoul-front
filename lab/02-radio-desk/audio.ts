@@ -23,7 +23,7 @@ export class Intercom {
       this.gain.gain.value = this.muted ? 0 : 0.8
       this.gain.connect(c.destination)
       this.buffer = c.decodeAudioData(Uint8Array.from(atob(BANK), (v) => v.charCodeAt(0)).buffer)
-      this.buffer.catch(() => this.subtitle('무전 음성 오류 · 통신 일지를 확인해'))
+      this.buffer.catch(() => this.subtitle('무전 음성 오류 · 통신 일지를 확인하세요'))
     }
     void this.ctx?.resume()
   }

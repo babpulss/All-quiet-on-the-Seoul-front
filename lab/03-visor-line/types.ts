@@ -1,3 +1,5 @@
+import type { FieldCue } from '../field-lines';
+
 export type GameMode = 'story' | 'endless';
 
 export type GamePhase = 'title' | 'playing' | 'epilogue';
@@ -82,9 +84,10 @@ export interface AfterimageSpot {
   maxLife: number;
 }
 
-export type SpeakerRole = '소대장' | '박태준' | '김민수' | '의무병' | '한지훈';
+export type SpeakerRole = '소대장' | '박태준' | '김민수' | '구호조' | '한지훈';
 
 export interface RadioCallout {
+  voice?: FieldCue;
   speaker: SpeakerRole;
   text: string;
   ttl: number;

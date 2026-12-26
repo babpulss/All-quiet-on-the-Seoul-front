@@ -567,6 +567,14 @@ h1 em {
 #radio-speaker {
   color: var(--sky);
 }
+#order-hint {
+  padding: 5px 9px;
+  border-left: 2px solid var(--sky);
+  color: var(--sky);
+  font-size: 13px;
+  background: #162a38;
+}
+#order-hint:empty { display: none }
 #radio-text {
   flex: 1;
   overflow: hidden;

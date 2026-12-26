@@ -1,4 +1,8 @@
+import { FieldVoices } from '../field-voices';
+import type { FieldCue } from '../field-lines';
+
 export class HybridAudioEngine {
+  private voices?: FieldVoices;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
@@ -33,6 +37,7 @@ export class HybridAudioEngine {
       master.gain.value = this.paused || this.muted ? 0 : 0.42;
       master.connect(ctx.destination);
       this.masterGain = master;
+      this.voices = new FieldVoices(ctx, master);
 
       // Generate 2.5s brown/pinkish noise buffer for rain, crowd roar & radio static
       const len = Math.floor(ctx.sampleRate * 2.5);
@@ -109,6 +114,10 @@ export class HybridAudioEngine {
     }
   }
 
+  public speak(cue: FieldCue) {
+    if (!this.muted && !this.paused) void this.voices?.play(cue);
+  }
+
   public toggleMute(): boolean {
     this.muted = !this.muted;
     this.setPaused(this.paused);
@@ -117,6 +126,7 @@ export class HybridAudioEngine {
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
+    if (paused || this.muted) this.voices?.stop();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
         this.paused || this.muted ? 0 : 0.42,

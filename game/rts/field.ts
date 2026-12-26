@@ -8,6 +8,7 @@ import { clamp, sector, type Point } from '../world'
 import { distance, east, west, rear } from './nav'
 import { facing, type Plan } from './orders'
 import { Session } from './session'
+import { roster } from './radio'
 
 const mint = '#68f5cf',
   orange = '#ff994c',
@@ -300,8 +301,10 @@ export class Field {
         from = to
       }
     }
-    for (const { at: p } of ui.handles()) {
-      const hover = distance(p, ui.cursor) < 12
+    const handles = ui.handles()
+    const hot = ui.handleAt(ui.cursor, handles)
+    for (const handle of handles) {
+      const p = handle.at, hover = handle === hot
       c.save()
       c.translate(p.x, p.y)
       c.rotate(Math.PI / 4)
@@ -338,12 +341,24 @@ export class Field {
     this.front()
     this.flow()
     if (!ui.game.end) this.orders(now)
+    const hover = ui.pick(ui.cursor)
+    if (!ui.drag && !ui.game.end) {
+      // A single label helps locate the speaker without marking the entire line.
+      const reply = ui.radio.active
+      const id = reply?.id ?? (ui.game.paused ? hover : -1)
+      if (id >= 0) {
+        const p = cam.screen(ui.game.officers[id])
+        const {rank, name} = roster[id]
+        const at = { x: p.x, y: p.y - p.scale * 46 - 14 }
+        tag(c, at, rank + ' ' + name, reply?.urgent ? orange : reply ? mint : cream)
+      }
+    }
     this.canvas.style.cursor =
       ui.drag?.button === 1
         ? 'grabbing'
-        : ui.handles().some((h) => distance(h.at, ui.cursor) < 12)
+        : ui.handleAt(ui.cursor)
           ? 'grab'
-          : ui.pick(ui.cursor) !== -1
+          : hover !== -1
             ? 'pointer'
             : 'crosshair'
   }

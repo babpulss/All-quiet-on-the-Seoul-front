@@ -1,6 +1,9 @@
+import { FieldVoices } from '../field-voices';
+import type { FieldCue } from '../field-lines';
 import type { ImpactResultKind, SimEvent, SimState, ThreatDirection } from './types';
 
 export class VisorAudio {
+  private voices?: FieldVoices;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -25,6 +28,7 @@ export class VisorAudio {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    if (this.muted) this.stopVoices();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.04);
     }
@@ -45,6 +49,14 @@ export class VisorAudio {
     }
   }
 
+  public speak(cue: FieldCue) {
+    if (!this.muted) void this.voices?.play(cue);
+  }
+
+  public stopVoices() {
+    this.voices?.stop();
+  }
+
   public suspend(): void {
     if (this.ctx?.state === "running") void this.ctx.suspend();
   }
@@ -57,6 +69,7 @@ export class VisorAudio {
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = this.muted ? 0 : 0.85;
     this.masterGain.connect(ctx.destination);
+    this.voices = new FieldVoices(ctx, this.masterGain);
 
     // Build 3-second pink-ish noise buffer
     const length = ctx.sampleRate * 3;
@@ -138,11 +151,12 @@ export class VisorAudio {
     if (!this.ctx || !this.initialized || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
-    // Rain filter opens up dramatically when helmet comes off in epilogue!
+    // The returning squad hears the street through the closed bus windows.
+    const aboard = state.ending?.outcome === 'survived_bus';
     if (this.rainFilter && this.rainGain) {
-      const openFreq = 740 + state.helmetOffProgress * 4600;
+      const openFreq = aboard ? 310 : 740 + state.helmetOffProgress * 4600;
       this.rainFilter.frequency.setTargetAtTime(openFreq, now, 0.08);
-      const rainVol = state.phase === 'title' ? 0.12 : 0.17 + state.helmetOffProgress * 0.07;
+      const rainVol = aboard ? 0.025 : state.phase === 'title' ? 0.12 : 0.17 + state.helmetOffProgress * 0.07;
       this.rainGain.gain.setTargetAtTime(rainVol, now, 0.08);
     }
 
@@ -152,7 +166,7 @@ export class VisorAudio {
       const isExhale = sinP >= 0;
       const cycleAmp = Math.pow(Math.abs(sinP), 0.75);
       const respNorm = state.respiration / 100;
-      const helmetFactor = 1 - state.helmetOffProgress * 0.8;
+      const helmetFactor = aboard ? 0 : 1 - state.helmetOffProgress * 0.8;
       const targetVol =
         state.phase === 'title'
           ? cycleAmp * 0.04
@@ -164,6 +178,8 @@ export class VisorAudio {
 
     // Crowd swell based on nearest incoming surge
     if (this.crowdGain && this.crowdFilter) {
+      const filterType = aboard ? 'lowpass' : 'bandpass';
+      if (this.crowdFilter.type !== filterType) this.crowdFilter.type = filterType;
       let nearestSurgeZ = 1.0;
       for (const th of state.threats) {
         if (th.kind === 'surge' && th.z < nearestSurgeZ) {
@@ -173,15 +189,15 @@ export class VisorAudio {
       const proximity = 1 - nearestSurgeZ;
       const crowdVol =
         state.phase === 'playing' ? 0.07 + proximity * proximity * 0.24 : 0.03;
-      this.crowdGain.gain.setTargetAtTime(crowdVol, now, 0.06);
-      this.crowdFilter.frequency.setTargetAtTime(230 + proximity * 190, now, 0.06);
+      this.crowdGain.gain.setTargetAtTime(aboard ? 0.008 : crowdVol, now, 0.06);
+      this.crowdFilter.frequency.setTargetAtTime(aboard ? 115 : 230 + proximity * 190, now, 0.06);
     }
 
     // Occasional plastic raindrop ticks on visor
     this.dropTickTimer -= dt;
     if (this.dropTickTimer <= 0) {
       this.dropTickTimer = 0.14 + Math.random() * 0.36;
-      if (!this.muted && state.helmetOffProgress < 0.7) {
+      if (!this.muted && !aboard && state.helmetOffProgress < 0.7) {
         this.playRainTick();
       }
     }
@@ -203,6 +219,7 @@ export class VisorAudio {
       switch (ev.type) {
         case 'impact':
           this.playImpact(ev.result, ev.direction);
+          if (ev.result === 'just_brace') this.speak('brace');
           break;
         case 'wipe_start':
           this.playVisorWipe();
@@ -241,6 +258,7 @@ export class VisorAudio {
           break;
         case 'fallen_spawn':
           this.playMedicChirp();
+          this.speak('gate');
           break;
         case 'fallen_rescued':
           this.playRescueComplete();

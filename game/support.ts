@@ -16,10 +16,10 @@ export const waitSeconds = (n: number) => (n >= 100 ? 0 : n >= 80 ? 10 : n >= 60
 export function callError(g: Game, id: number, attention = g.training?.attention ?? 0, waiting = false) {
   const t = g.training
   if (!t || t.lesson < 2 || !g.squads[id] || g.end) return '증원 불가'
-  if (t.support[id]) return '이미 지원 중인 소대다'
-  if (g.squads[id].rest) return '먼저 소대를 배치하라'
+  if (t.support[id]) return '이미 지원 중인 소대입니다'
+  if (g.squads[id].rest) return '먼저 소대를 배치하세요'
   if (attention + 16 >= 80 && (waiting || t.support.some((s) => s && !s.returning && s.depart > g.tick)))
-    return '이전 지원 분대가 출발할 때까지 대기하라'
+    return '이전 지원 분대가 출발할 때까지 기다리세요'
   return ''
 }
 
@@ -136,8 +136,8 @@ export function onScene(g: Game, id: number) {
 export function recordError(g: Game, id: number) {
   const t = g.training
   if (!t || t.lesson !== 3 || g.end) return '채증 대상 없음'
-  if (t.evidence !== 'open') return '이미 처리 중인 보도다'
-  if (!onScene(g, id)) return '중앙을 수복한 뒤 현장 소대를 선택하라'
+  if (t.evidence !== 'open') return '이미 처리 중인 보도입니다'
+  if (!onScene(g, id)) return '중앙을 수복한 뒤 현장 소대를 선택하세요'
   return ''
 }
 
@@ -162,7 +162,7 @@ export function cancelRecord(g: Game, id: number) {
 
 export function publishRecord(g: Game) {
   const t = g.training
-  if (!t || g.end || t.evidence !== 'ready') return '중앙 현장 기록이 필요하다'
+  if (!t || g.end || t.evidence !== 'ready') return '중앙 현장 기록이 필요합니다'
   t.evidence = 'published'
   t.attention = Math.max(0, t.attention - 25)
   signal(g, 'published', '중앙 구조 확인 · 주목도 −25')

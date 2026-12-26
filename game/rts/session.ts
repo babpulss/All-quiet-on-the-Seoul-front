@@ -2,12 +2,14 @@ import type { Point } from '../world'
 import { box, Camera, plan } from './controls'
 import { distance } from './nav'
 import { whole, turn, type Turn, type Plan } from './orders'
+import { Radio } from './radio'
 import { create, halt, order, type Game } from './sim'
 
 type Drag = { button: number; from: Point; to: Point; turn?: Turn; queuedTurn: boolean }
 export class Session {
   game: Game
   camera = new Camera()
+  radio = new Radio()
   ids: number[] = []
   showFlow = false
   ready = true
@@ -19,7 +21,7 @@ export class Session {
   constructor(seed = 1) {
     this.game = create(seed)
     this.game.paused = true
-    this.choose(2)
+    this.ids = this.game.squads[2].members.map((m) => m.id)
   }
   notice(text: string, bad = false) {
     this.signal = { text, bad, until: performance.now() + 1750 }
@@ -30,12 +32,14 @@ export class Session {
   }
   togglePlay() {
     if (this.game.end) return
+    this.radio.clear()
     this.ready = false
     this.game.paused = !this.game.paused
     this.signal = null
   }
   pause() {
     if (!this.ready) return this.togglePlay()
+    this.radio.clear()
     // Space before the first order opens a planning pause.
     this.ready = false
     this.signal = null
@@ -55,6 +59,7 @@ export class Session {
       men.map((m) => m.id),
       team !== 3 && add
     )
+    this.radio.call(this.game, this.ids, 'group')
   }
   selectPeers(id: number) {
     const plan = this.game.officers[id].current
@@ -62,6 +67,7 @@ export class Session {
       this.game.officers.filter((m) => m.current === plan).map((m) => m.id),
       false
     )
+    this.radio.call(this.game, this.ids, 'group')
   }
   focus() {
     if (this.ids.length) this.camera.focus(this.ids.map((id) => this.game.officers[id]))
@@ -70,6 +76,7 @@ export class Session {
     if (!this.ids.length || this.game.end) return
     this.clear()
     halt(this.game, this.ids)
+    this.radio.call(this.game, this.ids, 'stop')
     this.notice('현 위치 정지')
   }
   pick(p: Point) {
@@ -109,9 +116,20 @@ export class Session {
       }
     }))
   }
+  handleAt(p: Point, handles = this.handles()) {
+    let closest: (typeof handles)[number] | undefined
+    let radius = 18
+    for (const handle of handles) {
+      const d = distance(handle.at, p)
+      if (d > radius) continue
+      radius = d
+      closest = handle
+    }
+    return closest
+  }
   begin(button: number, from: Point) {
     if (this.game.end) return
-    const handle = button === 2 ? this.handles().find((h) => distance(h.at, from) < 12) : undefined
+    const handle = button === 2 ? this.handleAt(from) : undefined
     this.drag = { button, from, to: from, turn: handle?.turn, queuedTurn: this.append }
     this.cursor = from
   }
@@ -125,7 +143,7 @@ export class Session {
   selected() {
     const d = this.drag
     if (!d || d.button !== 0 || distance(d.from, d.to) <= 6) return this.ids
-    const marked = box(this.game, this.camera, d.from, d.to)
+    const marked = box(this.game, this.camera, d.from, d.to, this.append)
     return this.append ? [...new Set([...this.ids, ...marked])] : marked
   }
   preview(): Plan | null {
@@ -144,25 +162,31 @@ export class Session {
     const preview = this.preview()
     this.drag = null
     if (d.button === 0) {
-      if (distance(d.from, p) > 6) this.select(box(this.game, this.camera, d.from, p), append, false)
+      const boxSelect = distance(d.from, p) > 6
+      if (boxSelect) this.select(box(this.game, this.camera, d.from, p, append), append, false)
       else {
         const id = this.pick(p)
         if (id >= 0) this.select([id], append)
         else if (!append) this.ids = []
+        else return false
       }
+      this.radio.call(this.game, this.ids, boxSelect || append ? 'group' : 'single')
       return false
     }
     if (d.button !== 2) return false
     if (d.turn && d.queuedTurn !== append) {
-      this.notice('회전 취소 · Shift를 누른 채 끝점을 잡아 예약해', true)
+      this.notice('회전 취소 · Shift를 누른 채 끝점을 잡아 예약하세요', true)
       return false
     }
     if (!preview || !order(this.game, preview, append)) {
       if (!d.turn || preview)
-        this.notice(this.ids.length ? '도로 안에 대열을 그려' : '먼저 대원을 선택해', true)
+        this.notice(this.ids.length ? '도로 안에 대열을 그리세요' : '먼저 대원을 선택하세요', true)
       return false
     }
     if (this.ready) this.togglePlay()
+    const retreat = preview.spots.reduce((n, spot) => n + this.game.officers[spot.id].y - spot.y, 0)
+    const kind = distance(d.from, p) > 6 ? 'line' : retreat > 2 * preview.spots.length ? 'back' : 'move'
+    this.radio.call(this.game, this.ids, kind)
     this.signal = null
     this.flash = { at: preview.spots[Math.floor(preview.cols / 2)], ms: performance.now() }
     return true

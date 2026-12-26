@@ -161,6 +161,7 @@ export interface RadioMessage {
   text: string;
   urgent: boolean;
   cue?: Cue;
+  reportedSector?: SectorId;
 }
 
 export interface HqCall {
@@ -263,6 +264,8 @@ export interface SimState {
   broadcastTv: BroadcastTvState;
   activeRadioChannel: PlatoonId;
   pendingCalls: Record<PlatoonId, RadioMessage | null>;
+  // Only received locations and acknowledged destinations belong on the desk.
+  lastReportedSector: Record<PlatoonId, SectorId | null>;
   radioLog: RadioMessage[];
   nextMsgId: number;
   activeHqCall: HqCall | null;
@@ -571,6 +574,7 @@ export function createSim(options?: { isVariant?: boolean; seed?: number }): Sim
     },
     activeRadioChannel: 1,
     pendingCalls: { 1: null, 2: null, 3: null, 4: null },
+    lastReportedSector: { 1: null, 2: null, 3: null, 4: null },
     radioLog: [],
     nextMsgId: 1,
     activeHqCall: null,
@@ -604,13 +608,13 @@ export function createSim(options?: { isVariant?: boolean; seed?: number }): Sim
     state,
     1,
     `${SECTOR_META[platoons[1].sector].name} 배치 중입니다. 비가 많이 옵니다. 정면 이상 없습니다.`,
-    false, 'roll1'
+    false, 'roll1', platoons[1].sector
   );
   pushPlatoonTransmission(
     state,
     3,
     `3소대장입니다. 현재 ${SECTOR_META[platoons[3].sector].name} 사선 유도 중, 차벽은 ${SECTOR_META[schedule.initialBarricadeSector].shortName}에 서 있습니다.`,
-    false, 'roll3'
+    false, 'roll3', platoons[3].sector
   );
 
   return state;
@@ -646,11 +650,13 @@ function pushPlatoonTransmission(
   platoonId: PlatoonId,
   text: string,
   urgent: boolean,
-  cue?: Cue
+  cue?: Cue,
+  reportedSector?: SectorId
 ): void {
   const p = state.platoons[platoonId];
   if (p.radioBlackout) return;
   if (state.activeRadioChannel === platoonId) {
+    if (reportedSector !== undefined) state.lastReportedSector[platoonId] = reportedSector;
     pushRadioLog(state, platoonId, p.leaderName, text, urgent, cue);
   } else {
     state.pendingCalls[platoonId] = {
@@ -662,6 +668,7 @@ function pushPlatoonTransmission(
       text,
       urgent,
       cue,
+      reportedSector,
     };
   }
 }
@@ -671,6 +678,7 @@ export function selectRadioChannel(state: SimState, channel: PlatoonId): RadioMe
   const pending = state.pendingCalls[channel];
   if (pending) {
     state.pendingCalls[channel] = null;
+    if (pending.reportedSector !== undefined) state.lastReportedSector[channel] = pending.reportedSector;
     // Keep the original timestamp of a buffered transmission.
     state.radioLog.push(pending);
     if (state.radioLog.length > 90) state.radioLog.shift();
@@ -752,6 +760,7 @@ export function requestStatusReport(
     };
   }
 
+  state.lastReportedSector[platoonId] = p.targetSector ?? p.sector;
   if (p.transitRemaining > 0 && p.targetSector !== null) {
     const msg = `${SECTOR_META[p.targetSector].name} 방향으로 이동 중! 도착 약 ${Math.ceil(p.transitRemaining)}초 남았습니다.`;
     pushRadioLog(state, platoonId, p.leaderName, msg, false);
@@ -980,6 +989,7 @@ export function orderPlatoonMove(
     return false;
   }
 
+  state.lastReportedSector[platoonId] = targetSector;
   if (p.sector === targetSector && p.transitRemaining <= 0) {
     pushRadioLog(
       state,
@@ -1370,7 +1380,7 @@ function stepSimInternal(state: SimState, dt: number): void {
           state,
           id,
           `${p.name}, ${SECTOR_META[p.sector].name} 현장 도착 완료했습니다!`,
-          false
+          false, undefined, p.sector
         );
       }
     }
@@ -1747,14 +1757,14 @@ function triggerPlatoonIsolation(
       state,
       2,
       `긴급!! ${SECTOR_META[sectorId].name} 선두 분대 4명이 인파에 끊겨 고립됐습니다!! [${SECTOR_META[wrong].shortName}] 쪽에서 인파가 덮칩니다, 4소대 보내주십시오!`,
-      true, 'sos'
+      true, 'sos', sectorId
     );
   } else {
     pushPlatoonTransmission(
       state,
       platoonId,
       `긴급 상황! ${SECTOR_META[sectorId].name}에서 대원 4명이 군중 사이에 고립됐습니다! 통로 개방이나 4소대 구출 지원 바랍니다!`,
-      true
+      true, undefined, sectorId
     );
   }
 }
@@ -1875,7 +1885,7 @@ function stepScenarioEvents(state: SimState, _dt: number): void {
         state,
         1,
         `${SECTOR_META[p1Sec].name}, 조금 밀리긴 하는데, 별거 아닙니다. 충분히 버팁니다!`,
-        true, 'deny'
+        true, 'deny', p1Sec
       );
     }
   }
@@ -1919,7 +1929,7 @@ function stepScenarioEvents(state: SimState, _dt: number): void {
         state,
         2,
         `헉, ${SECTOR_META[p2.sector].shortName} 측면으로 인파가 급격히 쏟아집니다!! 다들 무사합니다.`,
-        true, p2.posture === 'OPEN' ? 'safe' : undefined
+        true, p2.posture === 'OPEN' ? 'safe' : undefined, p2.sector
       );
     }
   }
@@ -2107,13 +2117,13 @@ function evaluateOutcome(state: SimState): void {
   if (state.time >= state.duration) {
     if (state.waterCannon.active) {
       state.outcome = 'WIN_COSTLY';
-      state.outcomeReason = '살수 지시가 취소되지 않은 채 다음 지휘관에게 현장을 넘겼다.';
+      state.outcomeReason = '살수 지시가 취소되지 않은 채 다음 지휘관에게 현장을 넘겼습니다.';
       return;
     }
     if (totals.critical === 0 && totals.isolatedRemaining === 0 && totals.injuries <= 3) {
       state.outcome = 'WIN_CLEAN';
       state.outcomeReason =
-        '교대 시각까지 중상자는 없었다. 고립된 대원도 남지 않았다.';
+        '교대 시각까지 중상자는 없었습니다. 고립된 대원도 모두 복귀했습니다.';
     } else {
       state.outcome = 'WIN_COSTLY';
       state.outcomeReason = `21:00 교대 시각까지 지휘권을 유지했으나 현장에서 중상 ${totals.critical}명·부상 ${totals.injuries}명${totals.isolatedRemaining > 0 ? `·미구출 고립 대원 ${totals.isolatedRemaining}명` : ''}의 피해가 남았습니다.`;

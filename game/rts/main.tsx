@@ -6,6 +6,8 @@ import { secured } from './front'
 import { Session } from './session'
 import { hz, tick, limit } from './sim'
 import { Sound } from './sound'
+import { Portrait } from './Portrait'
+import { ranks, representative, roster } from './radio'
 
 const root = createRoot(document.getElementById('root')!)
 const ui = new Session(1)
@@ -38,11 +40,19 @@ let field: Field,
   confirm = false,
   speed = 1
 const update = () => root.render(<HUD />)
+function refresh() {
+  if (help || confirm || ui.game.end || document.hidden) {
+    ui.radio.clear()
+    sound.silence()
+  } else {
+    ui.radio.watch(ui.game)
+    sound.sync(ui.game, ui.radio.active)
+  }
+  update()
+}
 function action(fn: () => void) {
   fn()
-  if (help || confirm || ui.game.end) sound.silence()
-  else sound.sync(ui.game)
-  update()
+  refresh()
 }
 function toggleSound() {
   sound.muted = !sound.muted
@@ -80,10 +90,16 @@ function HUD() {
   const selected = ui.selected()
   const parts = g.squads.map((s) => s.members.filter((m) => selected.includes(m.id)).length)
   const count = selected.length
+  const reply = ui.radio.active
+  const speaker = reply?.id ?? representative(selected)
+  const officer = g.officers[speaker]
+  const person = roster[speaker]
   const summary = parts
     .map((n, i) => (n ? i + 1 + '분대 ' + n + '명' : ''))
     .filter(Boolean)
     .join(' · ')
+  const unit = parts.findIndex((n) => n === count)
+  const detail = count === 36 ? '소대 전체' : unit >= 0 ? unit + 1 + '분대' : summary
   const queued = selected.filter((id) => g.officers[id].queue.length).length
   const near = g.front.danger <= 22
   const message = ui.signal && performance.now() < ui.signal.until ? ui.signal : null
@@ -204,7 +220,9 @@ function HUD() {
               message.text
             ) : ui.ready ? (
               <>
-                <kbd>좌드래그</kbd> 대원 선택 <b>·</b> <kbd>우드래그</kbd> 진형 배치 <b>·</b> 첫 명령으로 시작
+                <kbd>좌클릭</kbd> 대원 호출 <b>·</b> <kbd>좌드래그</kbd> 묶음 선택 <b>·</b>{' '}
+                <kbd>우드래그</kbd> 진형 배치
+                <span className="first-order">첫 명령으로 시작</span>
               </>
             ) : (
               <>
@@ -239,8 +257,8 @@ function HUD() {
                   <small>세종로　/　지휘 수첩</small>
                   <h2>끊어진 선</h2>
                   <p>
-                    흰 횡단보도 위에서 양쪽 끝까지 방패를 이어라. 밀집한 행렬이 후방선까지 이어지거나 {limit}
-                    명이 지나가면 작전 실패다.
+                    횡단보도 양 끝까지 방패를 연결하세요. 밀집한 행렬이 후방선까지 이어지거나 {limit}
+                    명이 통과하면 작전에 실패합니다.
                   </p>
                   <div className="legend">
                     <b>━ 연결</b>
@@ -249,12 +267,12 @@ function HUD() {
                   </div>
                   <dl>
                     {[
-                      ['좌클릭 · 드래그', '한 명 또는 여러 명 선택'],
+                      ['좌클릭 · 드래그', '대기 대원 우선 선택 · 초상화로 다시 호출'],
                       ['더블클릭', '같은 명령을 받은 대원 다시 선택'],
                       ['1 · 2 · 3 / 4', '원 소속 분대 / 소대 전체'],
-                      ['Shift + 선택', '추가 선택 · 클릭으로 해제'],
+                      ['Shift + 선택', '교전 중인 대원도 추가 · 클릭으로 해제'],
                       ['우클릭', '선택한 대원만 이동'],
-                      ['우드래그', '폭과 방향 지정 · 반대로 그리면 방향 전환'],
+                      ['우드래그', '폭과 기울기 지정 · 양방향 모두 남쪽 정면'],
                       ['◇ 끝점 우드래그', '반대편 대원을 축으로 대열 회전'],
                       ['Shift + 우클릭', '다음 명령 예약'],
                       ['Space / S', '전술 정지·재개 / 선택 대원 정지'],
@@ -270,7 +288,7 @@ function HUD() {
                 </>
               ) : (
                 <>
-                  <h2>작전을 다시 시작할까?</h2>
+                  <h2>작전을 다시 시작하시겠습니까?</h2>
                   <Restarts />
                 </>
               )}
@@ -280,13 +298,13 @@ function HUD() {
         {g.end && !help && !confirm && (
           <section className={'result ' + (won ? '' : 'lost')} role="status">
             <small>세종로　/　작전 종료　 {stamp}</small>
-            <h2>{won ? '방패선을 되찾았다' : '방패선이 무너졌다'}</h2>
+            <h2>{won ? '방패선을 되찾았습니다' : '방패선이 무너졌습니다'}</h2>
             <p>
               {won
                 ? '양 끝까지 연결 완료 · 후방 돌파 ' + g.passed + '명'
                 : g.front.breach
-                  ? '밀집한 행렬이 후방까지 이어졌다.'
-                  : g.passed + '명이 후방을 통과했다.'}
+                  ? '밀집한 행렬이 후방까지 이어졌습니다.'
+                  : g.passed + '명이 후방을 통과했습니다.'}
             </p>
             <Restarts />
           </section>
@@ -330,12 +348,54 @@ function HUD() {
             <kbd>4</kbd>소대 전체
           </button>
         </nav>
-        <div className="selection">
-          <strong>
-            {count ? count + '명 선택' : '대원 선택'}
-            {queued > 0 && <em>　{queued}명 예약</em>}
-          </strong>
-          <span>{summary || '좌클릭 또는 드래그'}</span>
+        <div className={'selection' + (reply?.urgent ? ' urgent' : '')}>
+          {person && (
+            <button
+              className={'radio-call' + (reply ? ' speaking' : '')}
+              aria-label={person.rank + ' ' + person.name + ' 다시 호출'}
+              title={('leader' in person ? '분대장 · ' : '') + '초상화를 눌러 다시 호출하세요'}
+              disabled={!!g.end || help || confirm || !!reply?.urgent || !ui.ids.includes(speaker)}
+              onClick={() => action(() => ui.radio.call(g, [speaker], 'single'))}
+            >
+              <Portrait officer={officer} sound={sound} urgent={!!reply?.urgent} />
+            </button>
+          )}
+          <div className="identity">
+            <strong>
+              {person ? (
+                <>
+                  <i className={'rank' + ('leader' in person ? ' chief' : '')} aria-hidden="true">
+                    {Array.from(
+                      { length: ranks.indexOf(person.rank) + 1 },
+                      (_, i) => (
+                        <b key={i} />
+                      )
+                    )}
+                  </i>
+                  {person.rank} {person.name}
+                </>
+              ) : (
+                '대원 선택'
+              )}
+              {reply?.urgent && <em>긴급</em>}
+            </strong>
+            <div className="composition" title={summary}>
+              {count ? count + '명 선택' : '좌클릭 또는 드래그'}
+              {queued > 0 && <em> · {queued}명 예약</em>}
+              {summary && <span> · {detail}</span>}
+            </div>
+            <div className={'caption' + (reply ? ' on' : '')} aria-live="polite">
+              {reply?.text ??
+                (officer &&
+                  (officer.stamina < 35
+                    ? '교대 필요'
+                    : officer.contact
+                      ? '접촉 중'
+                      : officer.moving
+                        ? '이동 중'
+                        : '대기 중'))}
+            </div>
+          </div>
         </div>
         <div className="orders">
           <button disabled={!count || !!g.end} title="선택 대원 정지" onClick={() => action(() => ui.stop())}>
@@ -420,8 +480,7 @@ function bind(canvas: HTMLCanvasElement) {
     if (e.metaKey || e.ctrlKey) {
       if (e.code === 'KeyA' && !help && !confirm) {
         e.preventDefault()
-        ui.choose(3)
-        update()
+        action(() => ui.choose(3))
       }
       return
     }
@@ -435,7 +494,10 @@ function bind(canvas: HTMLCanvasElement) {
           confirm = false
           return
         }
-        if (!ui.drag) ui.ids = []
+        if (!ui.drag) {
+          ui.ids = []
+          ui.radio.clear()
+        }
         ui.clear()
         return
       }
@@ -475,8 +537,7 @@ function bind(canvas: HTMLCanvasElement) {
   }
   document.onvisibilitychange = () => {
     if (document.hidden && !ui.ready) ui.game.paused = true
-    sound.sync(ui.game)
-    update()
+    refresh()
   }
 }
 
@@ -484,7 +545,7 @@ async function start() {
   await sprites.load(Object.keys(files).filter((k) => k.includes('-')))
   sprites.makeWardrobe()
   flushSync(update)
-  const canvas = document.querySelector('canvas')!
+  const canvas = document.querySelector<HTMLCanvasElement>('#field')!
   field = new Field(canvas, ui, sprites)
   portraits.push(...ui.game.squads.map((s) => field.portrait(s.id)))
   bind(canvas)
@@ -508,15 +569,12 @@ async function start() {
       if (ui.game.end) {
         ui.clear()
         ui.camera.reset()
-        sound.silence()
-        update()
+        refresh()
       }
     }
     if (running || ui.ready) seconds += delta * 0.001 * speed
     if (now - hud >= 145) {
-      if (help || confirm || ui.game.end) sound.silence()
-      else sound.sync(ui.game)
-      update()
+      refresh()
       hud = now
     }
     field.draw(now, seconds, running && !ui.game.end ? (acc * hz) / 1000 : 1)
@@ -525,5 +583,5 @@ async function start() {
   requestAnimationFrame(frame)
 }
 void start().catch(() => {
-  root.render(<p>현장 자료를 불러올 수 없어. 새로고침해.</p>)
+  root.render(<p>현장 자료를 불러올 수 없습니다. 페이지를 새로고침하세요.</p>)
 })

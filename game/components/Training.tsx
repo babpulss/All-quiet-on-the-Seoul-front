@@ -13,7 +13,7 @@ export function Debrief({ client }: { client: Campaign }) {
     g.end === 'withdrawn' ? '증원 훈련 중단' : success ? '전원 복귀' : dismissed ? '지휘관 경질' : '구조 실패'
   const note =
     g.end === 'withdrawn'
-      ? '합류 전에 지원 분대가 모두 철수했다. 다시 훈련할 때는 증원 병력이 도착할 때까지 소대를 유지하라.'
+      ? '지원 분대가 합류 전에 모두 철수했습니다. 증원이 도착할 때까지 소대를 현장에 두세요.'
       : success
         ? [
             '고립된 대원 네 명이 서측 구호소에 도착했습니다.',
@@ -23,9 +23,9 @@ export function Debrief({ client }: { client: Campaign }) {
           ][t.lesson]
         : dismissed
           ? t.lesson === 3 && t.evidence !== 'published'
-            ? '주목도 100에 도달했다. 중앙에서 채증한 기록을 공개한 뒤 증원하라.'
-            : '주목도 100에 도달했다. 다음 증원 비용을 확인하고 예비 소대를 먼저 활용하라.'
-          : '고립 분대의 결속이 무너졌다. 끊긴 길목에 소대를 먼저 투입하라.'
+            ? '주목도가 100에 도달했습니다. 중앙에서 채증한 기록을 공개한 뒤 증원을 요청하세요.'
+            : '주목도가 100에 도달했습니다. 다음 증원 비용을 확인하고 예비 소대를 먼저 활용하세요.'
+          : '고립 분대의 결속이 무너졌습니다. 끊긴 길목에 소대를 먼저 투입하세요.'
   const event = t.incident
   const target = targets[t.lesson]
   const inTime = success && g.tick <= target * 10

@@ -1,3 +1,5 @@
+import type { FieldCue } from '../field-lines';
+
 export type SectorId = 'west' | 'center' | 'east';
 
 export type Doctrine = 'hold' | 'deflect' | 'open';
@@ -47,7 +49,7 @@ export type SquadMemberStatus = 'active' | 'exhausted' | 'injured';
 export interface SquadMember {
   id: number;
   name: string;
-  rank: string;
+  rank: '이경' | '일경' | '상경' | '수경';
   role: string;
   row: 0 | 1; // 0 = front shield rank (6), 1 = rear support/snatch rank (6)
   col: number; // 0..5
@@ -120,6 +122,8 @@ export interface MicroWorld {
 export interface RadioMessage {
   id: number;
   timeStr: string;
+  hint?: string;
+  voice?: FieldCue;
   elapsed: number;
   speaker: string;
   channel: 'platoon' | 'hq' | 'squad' | 'alert';

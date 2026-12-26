@@ -1215,7 +1215,7 @@ export class VisorRenderer {
       ctx.font = '800 15px "Pretendard", "Apple SD Gothic Neo", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(
-        isWindow ? '지금 S · 한 걸음 뒤로' : '두 번째 호루라기를 기다려',
+        isWindow ? '지금 S · 한 걸음 뒤로' : '두 번째 호루라기를 기다리세요',
         wx - 88,
         wy + 5,
       );

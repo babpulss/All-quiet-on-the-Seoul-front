@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { games } from './build'
 import { serve } from './serve'
 import { voices } from './02-radio-desk/voices'
+import { fieldLines } from './field-lines'
 
 const request = (path: string, method = 'GET') =>
   serve(new Request('http://127.0.0.1:5190' + path, { method }))
@@ -63,6 +64,23 @@ test('development server exposes only the launcher and four playable pages', () 
   ])
     expect(request(path).status).toBe(404)
   expect(request('/', 'POST').status).toBe(405)
+})
+
+test('field calls play offline and keep game controls out of the spoken script', async () => {
+  const [bank, ...html] = await Promise.all([
+    Bun.file(join(import.meta.dir, 'field-radio.mp3')).arrayBuffer().then(data => Buffer.from(data).toString('base64')),
+    ...[games[0], games[2], games[3]].map(game => Bun.file(join(import.meta.dir, game, 'index.html')).text())
+  ])
+  for (const page of html) expect(page.includes(bank)).toBeTrue()
+  let tail = 0
+  for (const [line, start, duration] of Object.values(fieldLines)) {
+    expect(line).not.toMatch(/마우스|우클릭|Shift|Space|[A-Z]|%|지훈아/)
+    expect(start).toBeGreaterThan(tail)
+    expect(duration).toBeGreaterThan(0)
+    tail = start + duration
+  }
+  expect(fieldLines.brace[2]).toBeLessThanOrEqual(600)
+  expect(fieldLines.home[2]).toBeGreaterThan(8000)
 })
 
 test('radio cues have distinct, ordered clips and the current MP3 is embedded offline', async () => {

@@ -117,6 +117,8 @@ test('the offline game packages the micro battle with all local frames and sound
   const files = JSON.parse(html.match(/id="media">([^<]+)</)![1])
   expect(files['shield-brace'].startsWith('data:image/png;base64,')).toBe(true)
   expect(files['impact'].startsWith('data:audio/mpeg;base64,')).toBe(true)
+  expect(files.replies?.startsWith('data:audio/mpeg;base64,')).toBe(true)
+  expect(html.includes('radio-portrait')).toBe(true)
   expect(html.includes('<script src=')).toBe(false)
   expect(files['yellow-idle']).toBeUndefined()
 })
@@ -126,4 +128,31 @@ test('single isolated helmet and boots both pick the officer', () => {
     p = ui.camera.screen(m)
   expect(ui.pick({ x: p.x, y: p.y - 41 * p.scale })).toBe(2)
   expect(ui.pick({ x: p.x, y: p.y })).toBe(2)
+})
+
+test('mixed marquee previews and selects reserves unless adding with Shift', () => {
+  const ui = new Session()
+  for (const m of ui.game.officers) m.contact = m.id < 24 ? 1 : 0
+  const from = { x: -1, y: -1 }, to = { x: 2000, y: 2000 }
+  for (const append of [false, true]) {
+    ui.append = append
+    ui.begin(0, from)
+    ui.move(to)
+    const preview = ui.selected()
+    expect(preview.length).toBe(append ? 36 : 12)
+    if (!append) expect(preview.every(id => id >= 24)).toBe(true)
+    ui.release(to, append)
+    expect(new Set(ui.ids)).toEqual(new Set(preview))
+  }
+  ui.choose(0)
+  expect(ui.ids).toEqual(ui.game.squads[0].members.map(m => m.id))
+})
+
+test('a right press 17 screen pixels from a diamond grabs it, 19 pixels misses', () => {
+  const ui = new Session()
+  const [left] = ui.handles()
+  ui.begin(2, { x: left.at.x - 17, y: left.at.y })
+  expect(ui.drag?.turn?.fixed).toBe(left.turn.fixed)
+  ui.begin(2, { x: left.at.x - 19, y: left.at.y })
+  expect(ui.drag?.turn).toBeUndefined()
 })

@@ -41,6 +41,22 @@ function manageCrowd(g: GameState) {
 }
 
 describe('지휘차와 아스팔트', () => {
+  test('직할분대는 전·의경 계급을 쓰고, 다른 구역의 압착 경보는 조작 안내와 분리한다', () => {
+    const g = createInitialState();
+    expect(g.squad.roster.map(m => m.rank).every(rank => ['이경', '일경', '상경', '수경'].includes(rank))).toBe(true);
+    expect(g.squad.roster).toHaveLength(12);
+    expect(g.squad.roster[0]).toMatchObject({ rank: '수경', role: expect.stringContaining('분대장') });
+    deploySquadToSector(g, 'east');
+    g.sectors.west.crushPressure = 81.999;
+    advance(g, 0.2);
+    const call = g.radioLog.find(m => m.sectorId === 'west' && m.urgent);
+    expect(call?.voice).toBe('west');
+    expect(call?.text).toContain('서측 계단');
+    expect(call?.text).toContain('앞줄');
+    expect(call?.hint).toContain('1 / F1');
+    expect(g.radioLog.map(m => m.text).join(' ')).not.toMatch(/%|F[123]|임계치/);
+  });
+
   test('작전판 구역과 차벽을 정확하게 선택하고 출동 중 지도 입력은 차단한다', () => {
     const g = createInitialState();
     for (const [index, id] of g.sectorOrder.entries()) {
@@ -161,9 +177,12 @@ describe('지휘차와 아스팔트', () => {
     expect(g.sectors.east.flashpoint).toBeNull();
     expect(g.fieldCalmEvidence).toBe(1);
     spawnFlashpoint(g, 'center', 'senior_rage');
+    expect(g.radioLog[0].text).toContain('고참 상경');
     deploySquadToSector(g, 'center');
     advance(g, 1, { moveY: -1 });
     expect(triggerRestrainOrRally(g)).toBe('restrained_senior');
+    expect(g.radioLog[0].voice).toBe('warning');
+    expect(g.radioLog[0].text).toContain('단봉');
     expect(g.fieldCalmEvidence).toBe(2);
     expect(g.stats.flashpointsResolved).toBe(2);
     expect(persuadeHQDeferWaterCannon(g)).toBe(true);
@@ -172,6 +191,7 @@ describe('지휘차와 아스팔트', () => {
     const held = g.hq.escalation;
     advance(g, 15);
     expect(g.hq.escalation).toBe(held);
+    expect(g.radioLog.map(m => m.text).join(' ')).not.toMatch(/경사|경장|%|[0-9]초|[0-9]건/);
   });
 
   test('시간 초과 후에는 호송과 제지를 중복 처리하지 않는다', () => {

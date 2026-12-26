@@ -1,3 +1,4 @@
+import { fieldLines, type FieldCue } from '../field-lines';
 import {
   BUS_LABELS,
   BusPosition,
@@ -26,18 +27,18 @@ import {
   streetEdges,
 } from './street';
 
-const SQUAD_PRESETS: Array<{ name: string; rank: string; role: string }> = [
-  { name: '박태준', rank: '경사', role: '분대장 · 중앙방패' },
-  { name: '김민수', rank: '수경', role: '좌익 1번방패' },
+const SQUAD_PRESETS: Array<Pick<SquadMember, 'name' | 'rank' | 'role'>> = [
+  { name: '박태준', rank: '수경', role: '분대장 · 중앙방패' },
+  { name: '김민수', rank: '이경', role: '좌익 1번방패' },
   { name: '이정호', rank: '상경', role: '좌익 2번방패' },
   { name: '최동현', rank: '일경', role: '중앙 개폐방패' },
   { name: '정우성', rank: '상경', role: '우익 2번방패' },
   { name: '강현우', rank: '수경', role: '우익 1번방패' },
-  { name: '윤성민', rank: '경장', role: '부분대장 · 구호조' },
+  { name: '윤성민', rank: '수경', role: '부분대장 · 구호조' },
   { name: '장재영', rank: '일경', role: '좌측 지지대' },
   { name: '임도윤', rank: '이경', role: '개폐 견인조' },
-  { name: '한지훈', rank: '일경', role: '채증 · 무전수' },
-  { name: '오승환', rank: '상경', role: '응급 보호조' },
+  { name: '한지훈', rank: '일경', role: '채증조 · 무전수' },
+  { name: '오승환', rank: '상경', role: '응급구호조' },
   { name: '서진우', rank: '일경', role: '우측 지지대' },
 ];
 
@@ -68,6 +69,8 @@ export function pushRadio(
   text: string,
   urgent = false,
   sectorId?: SectorId,
+  hint?: string,
+  voice?: FieldCue,
 ): void {
   state.radioLog.unshift({
     id: state.nextRadioId++,
@@ -78,6 +81,8 @@ export function pushRadio(
     sectorId,
     text,
     urgent,
+    hint,
+    voice,
   });
   if (state.radioLog.length > 28) {
     state.radioLog.length = 28;
@@ -223,14 +228,14 @@ export function createInitialState(seed = 20080610): GameState {
     state,
     '기동 3중대 무전망',
     'platoon',
-    '교대는 21시. 압착 사고를 막고 살수 없이 귀갓길 확보할 것.',
+    '교대는 밤 아홉 시. 사람 깔리지 않게 살수 없이 귀갓길을 확보하라.',
     false,
   );
   pushRadio(
     state,
     '1소대장 (서측)',
     'platoon',
-    '서측 계단으로 인파가 몰립니다. 1소대 사선 유도 요청합니다.',
+    '서측 계단에 인파가 몰립니다. 옆으로 길을 틀까요?',
     true,
     'west',
   );
@@ -312,8 +317,10 @@ export function moveBarricadeBus(state: GameState, target: BusPosition): boolean
     state,
     '차벽 버스 301호',
     'platoon',
-    `${BUS_LABELS[target]} 지점으로 이동합니다. 6초 후 도착.`,
+    `${BUS_LABELS[target]} 지점으로 이동합니다.`,
     false,
+    undefined,
+    `차벽 이동 · ${state.bus.transitDuration}초`,
   );
   return true;
 }
@@ -331,10 +338,12 @@ export function persuadeHQDeferWaterCannon(state: GameState): boolean {
 
   pushRadio(
     state,
-    '기동 3중대장 → 경비본부',
+    '경비본부 → 기동 3중대장',
     'hq',
-    '현장 보고 확인. 살수 18초 보류. 본부 압박 28%p 감소.',
+    '현장 보고 확인했다. 살수는 일단 보류한다.',
     true,
+    undefined,
+    '살수 보류 18초 · 본부 압박 −28%p',
   );
   return true;
 }
@@ -355,27 +364,27 @@ export function spawnFlashpoint(
   switch (type) {
     case 'shutter_crush':
       title = sectorId === 'east' ? '지하도 유리문 압착' : '상가 셔터 압착';
-      detail = '시민 두 명이 끼었다. 현장에서 구조하거나 통로를 열어 압착을 28%까지 낮춰.';
+      detail = '시민 두 명이 끼었습니다. 직접 구조하거나 통로를 열어 압착을 28%까지 낮추세요.';
       maxTime = 48;
       targetCount = 2;
       sec.crushPressure = Math.max(sec.crushPressure, 68);
       break;
     case 'officer_isolated':
       title = `${sec.platoonName} 선임대원 2명 고립`;
-      detail = '인파 속에 고립된 대원을 구호소까지 호송해.';
+      detail = '인파 속에 고립된 대원을 구호소까지 호송하세요.';
       maxTime = 52;
       targetCount = 2;
       sec.platoonStability = Math.max(15, sec.platoonStability - 12);
       break;
     case 'senior_rage':
       title = `${sec.platoonName} 고참 폭주`;
-      detail = '고참이 곤봉을 들었다. 가까이 가서 제지해.';
+      detail = '고참 상경이 단봉을 뽑았습니다. 가까이 가서 제지하세요.';
       maxTime = 42;
       targetCount = 1;
       break;
     case 'return_bottleneck':
       title = '귀가 행렬 병목';
-      detail = '넘어진 시민 두 명을 구조하거나 통로를 열어 압착을 28%까지 낮춰.';
+      detail = '넘어진 시민 두 명을 구조하거나 통로를 열어 압착을 28%까지 낮추세요.';
       maxTime = 50;
       targetCount = 2;
       sec.returnFlow = Math.max(sec.returnFlow, 65);
@@ -398,13 +407,20 @@ export function spawnFlashpoint(
   };
 
   sec.flashpoint = fp;
+  const call = {
+    shutter_crush: sectorId === 'east' ? '유리문에 두 사람 끼었습니다! 구호조 보내 주십시오!' : '셔터에 두 사람 끼었습니다! 구호조 보내 주십시오!',
+    officer_isolated: '대원 둘이 인파에 빨려 들어갔습니다! 지원 바랍니다!',
+    senior_rage: '고참 상경이 단봉을 뽑았습니다! 바로 앞에 취재진 있습니다!',
+    return_bottleneck: '귀가하던 시민 둘이 넘어졌습니다! 뒤에서 계속 밀고 들어옵니다!',
+  };
   pushRadio(
     state,
     `${sec.platoonName} 긴급무전`,
     'alert',
-    `${sec.name}에서 ${fp.title}. ${Math.round(fp.maxTime)}초 안에 지원 요청합니다.`,
+    call[type],
     true,
     sectorId,
+    `${sec.name} · 대응 ${fp.maxTime}초`,
   );
 
   // If player is ALREADY in micro mode in this exact sector, materialize entities dynamically!
@@ -439,7 +455,7 @@ function seedSpecialsForFlashpoint(state: GameState, micro: MicroWorld, fp: Flas
       y = 185 + (i % 2) * 32;
     } else if (fp.type === 'senior_rage') {
       kind = 'raging_senior';
-      label = '흥분한 고참 경사 (취재진 앞)';
+      label = '단봉을 든 고참 상경 (취재진 앞)';
       x = 465;
       y = micro.lineY - 42;
     } else if (fp.type === 'return_bottleneck') {
@@ -563,7 +579,7 @@ export function deploySquadToSector(state: GameState, sectorId: SectorId): boole
   const sec = state.sectors[sectorId];
   pushRadio(
     state,
-    '4소대 직할분대 (박태준 경사)',
+    '4소대 직할분대 (박태준 수경)',
     'squad',
     `${sec.name} 도착. 4소대 ${getOperationalSquadCount(state)}명 현장에 진입합니다.`,
     false,
@@ -606,9 +622,10 @@ export function extractSquadToBus(state: GameState, forceEmergency = false): boo
       state,
       '4소대 긴급철수',
       'alert',
-      `${state.sectors[micro.sectorId].name} 전방에서 긴급 이탈! 대열 재정비 8초 소요됩니다.`,
+      `${state.sectors[micro.sectorId].name}에서 긴급 철수합니다! 버스에서 대열 다시 맞추겠습니다.`,
       true,
       micro.sectorId,
+      `재정비 ${state.squad.deployCooldown}초`,
     );
   }
 
@@ -718,11 +735,13 @@ function resolveFlashpointCleanly(
     sec.crushPressure = clamp(sec.crushPressure - 12, 0, 100);
     pushRadio(
       state,
-      '4소대 현장보고',
+      fp.type === 'senior_rage' ? '기동 3중대장' : '4소대 현장보고',
       'squad',
-      `${sec.name} 수습 완료. 보고서 1건 확보, 대열 안정도 25%p 회복.`,
+      fp.type === 'senior_rage' ? fieldLines.warning[0] : `${sec.name} 수습했습니다. 현장 보고 올리겠습니다.`,
       false,
       sec.id,
+      '보고서 +1 · 대열 안정도 +25%p',
+      fp.type === 'senior_rage' ? 'warning' : undefined,
     );
   } else {
     sec.crushPressure = clamp(sec.crushPressure - 8, 0, 100);
@@ -730,7 +749,7 @@ function resolveFlashpointCleanly(
       state,
       `${sec.platoonName} 보고`,
       'platoon',
-      `${sec.name} 통로 개방으로 압착 해소. 통제선을 복구하세요.`,
+      `${sec.name} 길이 열렸습니다. 통제선 다시 잡겠습니다.`,
       false,
       sec.id,
     );
@@ -820,9 +839,11 @@ export function triggerRestrainOrRally(
       state,
       '기동 3중대장 현장지휘',
       'squad',
-      `${sec.platoonName} 대열 진정 완료! 흥분하지 말고 방패 각도 유지하라! (+25 평정)`,
+      fieldLines.locked[0],
       false,
       sec.id,
+      `${sec.platoonName} · 대열 안정도 +25%p`,
+      'locked',
     );
     return 'rallied_platoon';
   }
@@ -1130,14 +1151,16 @@ export function stepMacroSimulation(state: GameState, dt: number): void {
     // Earpiece radio warning when another sector crosses 82% crush while player is elsewhere!
     if (prevCrush < 82 && sec.crushPressure >= 82) {
       const isOffscreenInMicro = state.mode === 'micro' && state.activeMicroSector !== sec.id;
+      const key = sec.index + 1;
+      const shortcut = state.mode === 'micro' ? `${key} / F${key}` : `F${key}`;
       pushRadio(
         state,
-        `${sec.platoonName} 다급한 무전`,
+        `${sec.platoonName} 긴급무전`,
         'alert',
-        isOffscreenInMicro
-          ? `중대장님! ${sec.name} 압착 임계치 ${Math.round(sec.crushPressure)}% 돌파! 무전 지시(F${sec.index + 1})나 복귀 지원 바랍니다!`
-          : `[경고] ${sec.name} 압착 위험도 ${Math.round(sec.crushPressure)}%! 사선 유도·통로 개방 또는 현장 투입 요망!`,
+        fieldLines[sec.id][0],
         true,
+        sec.id,
+        `압착 ${Math.round(sec.crushPressure)}% · ${shortcut} 지시 변경${isOffscreenInMicro ? ' / Tab 복귀' : ''}`,
         sec.id,
       );
     }
@@ -1152,9 +1175,10 @@ export function stepMacroSimulation(state: GameState, dt: number): void {
         state,
         `${sec.platoonName} 비상보고`,
         'alert',
-        `${sec.name} 압착 한계 초과로 시민 부상자 발생! (누적 시민 부상 ${state.citizenInjuries}명)`,
+        `${sec.name}에 사람이 깔렸습니다! 구호조, 들것 가져와!`,
         true,
         sec.id,
+        `시민 부상 누적 ${state.citizenInjuries}명`,
       );
     }
 
@@ -1196,7 +1220,7 @@ export function stepMacroSimulation(state: GameState, dt: number): void {
             state,
             `${sec.platoonName} 참사보고`,
             'alert',
-            `${sec.name} 구조 시간 초과. 시민 ${left}명 부상.`,
+            `${sec.name}에서 시민 ${left}명이 다쳤습니다. 구호조 지원 바랍니다!`,
             true,
             sec.id,
           );
@@ -1220,9 +1244,10 @@ export function stepMacroSimulation(state: GameState, dt: number): void {
             state,
             '경비본부 감찰경고',
             'hq',
-            `[${sec.name}] 취재진 카메라 앞 과격 충돌 생중계! 여론 악화로 살수차 강제 투입 압박 급등(+20%)!`,
+            `${sec.name} 충돌 장면이 생방송에 나갔다. 해당 대원 교대시키고 경위 보고하라!`,
             true,
             sec.id,
+            '본부 압박 +20%p',
           );
         }
       }
@@ -1270,8 +1295,10 @@ export function stepMacroSimulation(state: GameState, dt: number): void {
       state,
       '경비본부 최종통보',
       'hq',
-      '본부 압박 90% 돌파. 지금 H로 살수 보류를 요청하라!',
+      '살수 개시 직전이다. 현장 보고 있으면 지금 올려라!',
       true,
+      undefined,
+      '본부 압박 90% · H 살수 보류',
     );
   }
 
@@ -1643,17 +1670,17 @@ export function generateNewspaperDebrief(state: GameState): NewspaperDebrief {
     gradeLabel = '작전 실패 · 본부 살수 강행';
     headline = '세종로 심야 물대포 강행… 귀가 인파 뒤엉켜 아수라장';
     subhead =
-      '본부 압박이 100%에 도달했다. 통제선을 55% 이상으로 유지하고 현장 보고서로 살수 보류를 요청하자.';
+      '본부 압박이 100%에 도달했습니다. 통제선을 55% 이상 유지하고 현장 보고서로 살수 보류를 요청하세요.';
   } else if (state.outcome === 'defeat_crush') {
     grade = 'F';
     gradeLabel = '작전 실패 · 압착 참사 발생';
     headline = '셔터·지하도 압착 참사… 무리한 전열 고수가 부른 인명 피해';
-    subhead = `시민 ${state.citizenInjuries}명 부상. 압착이 높은 구역은 잠시 통로를 열고 인접 소대의 사선 유도를 확인하자.`;
+    subhead = `시민 ${state.citizenInjuries}명 부상. 압착이 높은 구역은 잠시 통로를 열고 인접 소대의 사선 유도를 확인하세요.`;
   } else if (state.outcome === 'defeat_squad_wiped') {
     grade = 'F';
     gradeLabel = '작전 실패 · 기동대 전열 붕괴';
     headline = '고립된 기동대, 무너진 지휘선… 세종로 야간 방어선 와해';
-    subhead = `대원 ${state.officerInjuries}명 부상 후송. 방패 결속으로 충격을 줄이고 지휘차에서 체력을 회복하자.`;
+    subhead = `대원 ${state.officerInjuries}명 부상 후송. 방패 결속으로 충격을 줄이고 지휘차에서 체력을 회복하세요.`;
   } else {
     // Victory at 21:00!
     const totalInjuries = state.citizenInjuries + state.officerInjuries;
