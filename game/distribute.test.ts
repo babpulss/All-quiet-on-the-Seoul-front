@@ -8,7 +8,7 @@ const index='<script type="application/json" id="assets">{"cover":"assets/cover-
 const labPages=['','01-shield-wall/','02-radio-desk/','03-visor-line/','04-hybrid-command/']
   .map(path=>'lab/'+path+'index.html')
 const sample=[
-  {path:'index.html',size:index.length},{path:'_headers',size:100},
+  {path:'index.html',size:index.length},{path:'_headers',size:100},{path:'_redirects',size:100},
   {path:'rts/index.html',size:500},
   ...labPages.map(path=>({path,size:500})),
   {path:'og-image.jpg',size:200},{path:'assets/cover-abcd1234abcd1234.png',size:100}
@@ -17,6 +17,7 @@ const sample=[
 test('web builds reject missing, private, oversized and extra files before upload',()=>{
   expect(verifyWebBuild(index,sample)).toBe(1)
   expect(()=>verifyWebBuild(index,sample.slice(1))).toThrow('index.html')
+  expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='_redirects'))).toThrow('_redirects')
   expect(()=>verifyWebBuild(index,sample.slice(0,-1))).toThrow('cover')
   expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='og-image.jpg'))).toThrow('og-image.jpg')
   expect(()=>verifyWebBuild(index,sample.filter(f=>f.path!=='rts/index.html'))).toThrow('rts/index.html')
@@ -28,6 +29,16 @@ test('web builds reject missing, private, oversized and extra files before uploa
   expect(()=>verifyWebBuild(index,Array(1001).fill(sample[0]))).toThrow('1000')
   expect(()=>verifyWebBuild(index.replace('assets/','https://remote/'),sample)).toThrow('https:')
   expect(()=>verifyWebBuild(index.replace('assets/','../'),sample)).toThrow('..')
+})
+test('outdated briefing paths redirect to the current image without looping',async()=>{
+  const zip=join(output,'Seoul-Front-Cloudflare.zip')
+  const [redirects,html]=await Promise.all([
+    Bun.$`unzip -p ${zip} _redirects`.quiet().text(),
+    readFile(join(output,'cloudflare/index.html'),'utf8')
+  ])
+  const {memory}=JSON.parse(html.split('id="assets">')[1].split('</script>')[0])
+  expect(memory).toMatch(/^assets\/vigil-[a-f0-9]{16}\.png$/)
+  expect(redirects.trim()).toBe('/assets/memory-* /'+memory+' 302')
 })
 test('the Pages ZIP includes the standalone RTS and its entry on the main screen',async()=>{
   const zip=join(output,'Seoul-Front-Cloudflare.zip')

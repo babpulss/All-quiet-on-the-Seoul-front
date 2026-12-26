@@ -8,7 +8,7 @@ type Item={path:string,size:number}
 const shareImage='og-image.jpg'
 const labFiles=['lab/index.html',...games.map(game=>'lab/'+game+'/index.html')]
 const rtsFile='rts/index.html'
-const pagesFiles=['index.html','_headers',shareImage,rtsFile,...labFiles]
+const pagesFiles=['index.html','_headers','_redirects',shareImage,rtsFile,...labFiles]
 export function verifyWebBuild(html:string,listing:Item[]){
   if(listing.length>1000)throw Error('Pages 직접 업로드 한도 1000개 초과')
   const names=new Set(listing.map(it=>it.path))
@@ -57,7 +57,7 @@ async function publishRts(folder:string){
 async function web(temp:string){
   const folder=join(temp,'cloudflare')
   await mkdir(folder,{recursive:true})
-  await Promise.all([
+  const [assets]=await Promise.all([
     pack(folder),publishLab(folder),publishRts(folder),
     copyFile(join(source,'media',shareImage),join(folder,shareImage)),
     Bun.write(join(folder,'_headers'),[
@@ -69,6 +69,7 @@ async function web(temp:string){
       '/*','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer',''
     ].join('\n'))
   ])
+  await Bun.write(join(folder,'_redirects'),'/assets/memory-* /'+assets.memory+' 302\n')
   const paths=await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:folder,onlyFiles:true,dot:true}))
   const files=await Promise.all(paths.map(async path=>({path,size:(await stat(join(folder,path))).size})))
   verifyWebBuild(await readFile(join(folder,'index.html'),'utf8'),files)

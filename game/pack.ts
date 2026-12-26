@@ -33,7 +33,9 @@ export async function pack(folder?:string){
       const file=Bun.file(join(here,path))
       const bytes=Buffer.from(await file.arrayBuffer())
       if(folder){
-        const url='assets/'+name+'-'+Bun.hash(bytes).toString(16).padStart(16,'0')+'.'+path.split('.').pop()
+        // Previous /assets/memory-* URLs redirect to the current, anonymized illustration.
+        const stem=name==='memory'?'vigil':name
+        const url='assets/'+stem+'-'+Bun.hash(bytes).toString(16).padStart(16,'0')+'.'+path.split('.').pop()
         await Bun.write(join(folder,url),bytes)
         return [name,url]
       }
@@ -42,9 +44,11 @@ export async function pack(folder?:string){
   ])
   if(!bundle.success)throw Error(bundle.logs.join('\n'))
   const script=(await bundle.outputs[0].text()).replace(/<\/script/gi,'<\\/script')
-  const page=html.replace('__CSS__',()=>css).replace('__JS__',()=>script).replace('__MEDIA__',()=>JSON.stringify(Object.fromEntries(media)))
+  const manifest=Object.fromEntries(media)
+  const page=html.replace('__CSS__',()=>css).replace('__JS__',()=>script).replace('__MEDIA__',()=>JSON.stringify(manifest))
   const path=folder?join(folder,'index.html'):join(here,'../Seoul-Front-Pilot.html')
   const size=await Bun.write(path,page)
   console.log(path,media.length+' assets',size+' bytes')
+  return manifest
 }
 if(import.meta.main)await pack()
