@@ -5,6 +5,7 @@ import { Field } from './field'
 import { secured } from './front'
 import { squadKeys } from './controls'
 import { chargeLine, pushLine } from './push'
+import { canGuard, holding } from './rear'
 import { Session } from './session'
 import { hz, tick, limit } from './sim'
 import { Sound } from './sound'
@@ -27,6 +28,9 @@ const paths = {
   stop: 'M5 5H19V19H5Z',
   push: 'M5 5L12 12L19 5M5 12L12 19L19 12',
   charge: 'M2 6H8M1 11H6M3 16H8M11 6L16 4L21 6V12Q21 17 16 20Q11 17 11 12Z',
+  guard: 'M2 12Q12 -2 22 12Q12 26 2 12ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z',
+  alert: 'M12 3L22 21H2ZM12 9V13M12 17V17.1',
+  radio: 'M4 7H20V21H4ZM7 7V2M8 11H16M8 15H16M8 18H12',
   water: 'M4 14Q4 10 12 2Q20 10 20 14A8 8 0 0 1 4 14ZM8 14Q8 17 11 18',
   guide: 'M8 8a4 4 0 1 1 6 3.5Q12 13 12 15M12 18v.4',
   flag: 'M4 21V4H20L16 9 20 14H4'
@@ -87,6 +91,34 @@ function Restarts() {
     </div>
   )
 }
+function RearStatus() {
+  const g = ui.game
+  const { detail, shove, intruders } = g.rear
+  const watching = g.officers.filter(m => m.guarding && !m.duty).length
+  const responding = g.officers.filter(m => m.block && !m.duty).length
+  const first = shove?.actor ?? intruders[0]
+  const side = first && first.x < 54 ? '좌측' : first && first.x > 66 ? '우측' : '중앙'
+  const danger = intruders.length > 0
+  let title = watching ? '후방 경계 ' + watching + '명' : '후방 경계'
+  let caption = watching ? '돌파 감시 중' : '대기 대원 선택 · R'
+  if (danger) {
+    title = side + (shove ? ' 밀침 발생' : ' 돌파 ' + intruders.length + '명')
+    caption = responding ? '대원 ' + responding + '명 ' + (g.officers.some(holding) ? '차단 중' : '접근 중')
+      : shove ? '표식 우클릭 · 분리 체포' : '예비대 선택 · R'
+  }
+  if (detail) {
+    title = detail.phase === 'return' ? '인계 완료' :
+      detail.phase === 'escort' ? '후방 인계 중' : g.paused ? '분리 예약' : '분리 중'
+    caption = detail.phase === 'return' ? '대원 2명 복귀 중' : '대원 2명 차출'
+    if (danger && detail.phase !== 'approach') caption = side + ' 추가 돌파 ' + intruders.length + '명'
+  }
+  return (
+    <div className={'rear-status' + (danger ? ' danger' : detail ? ' transfer' : watching ? ' watch' : '')} role="status">
+      <Icon name={danger ? 'alert' : 'guard'} />
+      <div><strong>{title}</strong><span>{caption}</span></div>
+    </div>
+  )
+}
 function HUD() {
   const g = ui.game
   const secs = Math.floor(g.tick / hz)
@@ -96,8 +128,15 @@ function HUD() {
   const parts = g.squads.map((s) => s.members.filter((m) => selected.includes(m.id)).length)
   const count = selected.length
   const men = selected.map((id) => g.officers[id])
+  const watching = men.some(m => m.guarding && !m.duty)
+  const available = watching || men.some(m => canGuard(g, m))
+  const busy = men.filter(m => m.duty).length
+  const { intruders, shove, detail: duty } = g.rear
+  const incident = shove && !duty
   const charging = men.some((m) => m.charge)
-  const canRun = chargeLine(g, selected).length > 0
+  const runners = chargeLine(g, selected).length
+  const canRun = runners > 0
+  const covering = men.filter(m => m.block && !m.duty).length
   const runWait = count ? Math.min(...men.map((m) => Math.max(m.chargeReadyAt, m.pushReadyAt))) - g.tick : 0
   const runLabel = charging
     ? paused ? '돌진 예약' : '돌진 중'
@@ -114,6 +153,8 @@ function HUD() {
   const canPush = line.front.length > 0
   const recovering = !canPush && line.wait > 0
   const joined = supported && line.back.some((m) => line.selected.has(m.id))
+  const held = line.front.some(m => m.block)
+  const canSplit = covering > 0 && canRun && !paused && !held
   const pushLabel = pushing
     ? paused && pushing.hit > g.tick ? '밀기 예약' : '미는 중'
     : recovering
@@ -130,7 +171,7 @@ function HUD() {
   const unit = parts.findIndex((n) => n === count)
   const detail = count === 36 ? '소대 전체' : unit >= 0 ? unit + 1 + '분대' : summary
   const queued = selected.filter((id) => g.officers[id].queue.length).length
-  const near = g.front.danger <= 22
+  const near = g.front.danger <= 22 || intruders.length > 0
   const message = ui.signal && performance.now() < ui.signal.until ? ui.signal : null
   const holes = g.front.edges.filter((e) => e.open).length
   const won = g.end === 'retaken'
@@ -176,12 +217,13 @@ function HUD() {
           </div>
         </div>
         <div className={'leaks ' + (near || g.passed >= 16 ? 'hot' : '')}>
-          <span>후방 돌파</span>
+          <span>후방 통과</span>
           <b>
             {g.passed}
             <em> / {limit}</em>
           </b>
         </div>
+        {!g.end && <RearStatus />}
         <div className="tools">
           <time>{stamp}</time>
           <button
@@ -243,7 +285,7 @@ function HUD() {
             전체 보기 <kbd>0</kbd>
           </button>
         )}
-        {!g.end && !confirm && !help && (message || ui.aiming || ui.ready || paused || joined) && (
+        {!g.end && !confirm && !help && (message || ui.aiming || ui.ready || paused || joined || incident || held || canSplit) && (
           <div className={'hint ' + (message?.bad ? 'warn' : '')}>
             {message ? (
               message.text
@@ -256,8 +298,16 @@ function HUD() {
                 <kbd>1~3</kbd> 분대 선택 <b>·</b> <kbd>4</kbd> 전체 <b>·</b>{' '}
                 <kbd>좌드래그</kbd> 묶음 선택 <b>·</b>{' '}
                 <kbd>우드래그</kbd> 진형 배치
-                <span className="first-order"><kbd>Q</kbd> 돌진</span>
+                <span className="first-order"><kbd>Q</kbd> 돌진　<kbd>R</kbd> 후방 경계</span>
               </>
+            ) : paused && ui.pending ? (
+              <><kbd>Esc</kbd> {ui.pending === 'water' ? '살수' : '분리'} 예약 취소 <b>·</b> <kbd>Space</kbd> 재개</>
+            ) : incident ? (
+              <><kbd>표식 우클릭</kbd> 분리 체포 · 두 명 차출{held && <><b>·</b><kbd>F</kbd> 잠시 밀어내기</>}</>
+            ) : held && !paused ? (
+              <>후방 차단 <b>·</b> <kbd>F</kbd> 밀어내기</>
+            ) : canSplit ? (
+              <>후방 {covering}명 유지 <b>·</b> <kbd>Q</kbd> {runners}명 돌진</>
             ) : joined && !paused ? (
               <>뒷줄 합류 <b>·</b> <kbd>F</kbd> 함께 밀기</>
             ) : (
@@ -309,9 +359,12 @@ function HUD() {
                       ['Shift + 선택', '숫자로 분대 추가·해제 · 드래그로 교전 대원도 추가'],
                       ['우클릭', '선택한 대원만 이동'],
                       ['우드래그', '폭과 기울기 지정 · 양방향 모두 남쪽 정면'],
-                      ['Q · 방패 돌진', '대기 대원이 전진해 첫 접촉에 밀어냅니다.'],
+                      ['Q · 방패 돌진', '첫 접촉에 밀어냅니다. 돌파 지점으로 출동한 대원은 후방에 남습니다.'],
                       ['F · 밀기', '교전 중인 앞줄이나 붙어 있는 뒷줄로 밀기'],
                       ['E · 살수차', '좌클릭으로 지점 지정 · 우클릭으로 취소 · 2회'],
+                      ['R · 후방 경계', '가까운 예비대 최대 두 명이 돌파를 막습니다. 접근 중에 Q를 누르면 나머지가 돌진합니다.'],
+                      ['밀침 표식 우클릭', '대원 두 명이 분리·인계 후 복귀합니다. 정지 중에는 Esc로 예약을 취소합니다.'],
+                      ['후방에서 F', '돌파한 사람을 돌려보냅니다. 밀침 중에는 잠시 물러납니다.'],
                       ['◇ 끝점 우드래그', '반대편 대원을 축으로 대열 회전'],
                       ['Shift + 우클릭', '다음 명령 예약'],
                       ['Space / S', '전술 정지·재개 / 선택 대원 정지'],
@@ -340,10 +393,12 @@ function HUD() {
             <h2>{won ? '방패선을 되찾았습니다' : '방패선이 무너졌습니다'}</h2>
             <p>
               {won
-                ? '양 끝까지 연결 완료 · 후방 돌파 ' + g.passed + '명'
+                ? '횡단보도 양 끝까지 방패를 연결했습니다.'
                 : g.front.breach
                   ? '밀집한 행렬이 후방까지 이어졌습니다.'
-                  : g.passed + '명이 후방을 통과했습니다.'}
+                  : '후방 통과 인원이 한도에 도달했습니다.'}
+              <br />
+              후방 통과 {g.passed}명 · 인계 {g.rear.handedOver}명
             </p>
             <Restarts />
           </section>
@@ -354,6 +409,9 @@ function HUD() {
           {g.squads.map(({ members, id }) => {
             const energy = members.reduce((v, m) => v + m.stamina, 0) / 12
             const contact = members.filter((m) => m.contact).length
+            const guards = members.filter(m => m.guarding).length
+            const detached = members.filter(m => m.duty).length
+            const blocking = members.filter(m => m.block).length
             return (
               <button
                 key={id}
@@ -370,7 +428,9 @@ function HUD() {
                 <div>
                   <strong>{id + 1}분대</strong>
                   <span>
-                    {members.some((m) => m.charge) ? '돌진' : members.some((m) => m.push) ? '밀기'
+                    {detached ? (duty?.phase === 'return' ? '복귀 ' : '차출 ') + detached + '명'
+                      : members.some((m) => m.charge) ? '돌진' : members.some((m) => m.push) ? '밀기'
+                      : blocking ? (members.some(holding) ? '차단 ' : '접근 ') + blocking + '명' : guards ? '경계 ' + guards + '명'
                       : contact ? '접촉 ' + contact + '명' : members.some((m) => m.moving) ? '이동 중' : '대기'}
                   </span>
                   <i title="체력">
@@ -393,6 +453,7 @@ function HUD() {
           </button>
         </nav>
         <div className={'selection' + (reply?.urgent ? ' urgent' : '')}>
+          {reply?.file === 'dispatch' && <div className="dispatch"><Icon name="radio" /></div>}
           {person && (
             <button
               className={'radio-call' + (reply ? ' speaking' : '')}
@@ -419,19 +480,23 @@ function HUD() {
                   {person.rank} {person.name}
                 </>
               ) : (
-                '대원 선택'
+                reply?.file === 'dispatch' ? '현장 무전' : '대원 선택'
               )}
-              {reply?.urgent && <em>긴급</em>}
+              {reply?.urgent && person && <em>긴급</em>}
             </strong>
             <div className="composition" title={summary} role="status">
               {count ? count + '명 선택' : '좌클릭 또는 드래그'}
+              {busy > 0 && <em> · 차출 {busy}명</em>}
               {queued > 0 && <em> · {queued}명 예약</em>}
               {summary && <span> · {detail}</span>}
             </div>
             <div className={'caption' + (reply ? ' on' : '')} aria-live="polite">
               {reply?.text ??
                 (officer &&
-                  (officer.stamina < 35
+                  (officer.duty ? '인계 임무 중'
+                    : officer.block ? (holding(officer) ? '후방 차단 중' : '후방 접근 중')
+                    : officer.guarding ? '후방 경계 중'
+                    : officer.stamina < 35
                     ? '교대 필요'
                     : officer.contact
                       ? '접촉 중'
@@ -447,7 +512,7 @@ function HUD() {
             title="대기 대원이 전진해 첫 접촉에 밀어냅니다 (Q)"
             aria-label="방패 돌진"
             aria-keyshortcuts="Q"
-            disabled={!count || !!g.end || help || confirm}
+            disabled={busy === count || !!g.end || help || confirm}
             onClick={() => action(() => ui.charge())}
           >
             <span><Icon name="charge" /><kbd>Q</kbd></span>
@@ -458,7 +523,7 @@ function HUD() {
             title="교전 중인 앞줄 또는 바로 뒤에서 받치는 대원으로 밀기 (F)"
             aria-label="밀기"
             aria-keyshortcuts="F"
-            disabled={!count || !!g.end || help || confirm}
+            disabled={busy === count || !!g.end || help || confirm}
             onClick={() => action(() => ui.push())}
           >
             <span><Icon name="push" /><kbd>F</kbd></span>
@@ -475,6 +540,18 @@ function HUD() {
           >
             <span><Icon name="water" /><b>×{water.left}</b><kbd>E</kbd></span>
             {waterLabel}
+          </button>
+          <button
+            className={'skill guard ' + (watching ? 'active' : available ? 'available' : '')}
+            title="선택한 예비대가 가까운 돌파 지점을 자동으로 막습니다 (R)"
+            aria-label="후방 경계"
+            aria-keyshortcuts="R"
+            aria-pressed={watching}
+            disabled={busy === count || !!g.end || help || confirm}
+            onClick={() => action(() => ui.guard())}
+          >
+            <span><Icon name="guard" /><kbd>R</kbd></span>
+            {watching ? '경계 해제' : '후방 경계'}
           </button>
           <button className="stop" disabled={!count || !!g.end || help || confirm} title="선택 대원 정지" onClick={() => action(() => ui.stop())}>
             <Icon name="stop" />
@@ -574,7 +651,7 @@ function bind(canvas: HTMLCanvasElement) {
           confirm = false
           return
         }
-        if (ui.cancelWater()) return
+        if (ui.cancelPending()) return
         if (!ui.drag) {
           ui.ids = []
           ui.radio.clear()
@@ -596,6 +673,7 @@ function bind(canvas: HTMLCanvasElement) {
       if (e.code === 'KeyQ') ui.charge()
       if (e.code === 'KeyE') ui.aimWater()
       if (e.code === 'KeyF') ui.push()
+      if (e.code === 'KeyR') ui.guard()
       if (e.code === 'KeyS' || e.code === 'Backspace') ui.stop()
       if (e.code === 'Digit0' || e.code === 'Home') ui.camera.reset()
       if (e.code === 'Enter' && ui.ready) ui.togglePlay()
@@ -648,6 +726,7 @@ async function start() {
         tick(ui.game)
         if (ui.game.officers.some((m) => m.charge === ui.game.tick)) sound.play('gear', 0.22)
         if (ui.game.officers.some((m) => m.push?.hit === ui.game.tick)) sound.impact(0.44)
+        if (ui.game.rear.shove?.start === ui.game.tick) sound.impact(0.38)
         acc -= 1000 / hz
       }
       if (ui.game.end) {

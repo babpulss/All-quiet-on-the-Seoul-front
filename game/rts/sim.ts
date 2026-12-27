@@ -7,6 +7,8 @@ import { inspect, type Front } from './front'
 import { crowdAtStart, engage, contacts } from './flow'
 import { driveCharge, drivePush } from './push'
 import { updateWater, type Water } from './water'
+import { detect, intercept, offRoad, standDown, type Rear } from './rear'
+import { cancelDetail, checkDetail, guideDetail, shove } from './custody'
 export const hz = 20,
   limit = 24
 export type Squad = { id: number; members: Officer[] }
@@ -21,6 +23,7 @@ export type Game = {
   crowd: Walker[]
   front: Front
   water: Water
+  rear: Rear
 }
 
 export function create(seed = 1, populated = true): Game {
@@ -75,6 +78,7 @@ export function create(seed = 1, populated = true): Game {
     squads,
     crowd: [],
     water: { left: 2, readyAt: 0 },
+    rear: { intruders: [], handedOver: 0 },
     front: { edges: [], closed: false, danger: 36, breach: false, spans: 0 }
   }
   if (populated) crowdAtStart(g, rand)
@@ -83,6 +87,7 @@ export function create(seed = 1, populated = true): Game {
 }
 
 function start(m: Officer, p: Plan, s: Spot) {
+  standDown(m)
   m.charge = undefined
   m.push = undefined
   m.current = p
@@ -92,6 +97,7 @@ function start(m: Officer, p: Plan, s: Spot) {
 }
 export function order(g: Game, p: Plan, append = false) {
   if (g.end || !p.valid || !p.spots.length) return false
+  if (p.spots.some(s => g.officers[s.id].duty)) return false
   for (const s of p.spots) {
     const m = g.officers[s.id]
     if (append && (m.charge || m.push || m.moving || m.queue.length)) {
@@ -105,8 +111,11 @@ export function order(g: Game, p: Plan, append = false) {
 }
 export function halt(g: Game, ids: number[]) {
   if (g.end) return
+  if (g.rear.detail?.pair.some(m => ids.includes(m.id))) cancelDetail(g)
   for (const id of ids) {
     const m = g.officers[id]
+    if (m.duty) continue
+    standDown(m)
     m.charge = undefined
     m.push = undefined
     m.moving = false
@@ -118,16 +127,17 @@ export function halt(g: Game, ids: number[]) {
 }
 function drive(m: Officer) {
   if (m.charge) return driveCharge(m)
-  m.angle = wrap(m.angle + clamp(wrap(m.current.angle - m.angle), -0.145, 0.145))
+  const angle = m.block || m.duty ? 0 : m.current.angle
+  m.angle = wrap(m.angle + clamp(wrap(angle - m.angle), -0.145, 0.145))
   while (m.path.length && distance(m, m.path[0]) < 0.26) m.path.shift()
-  const to = m.path[0] ?? m.target
+  const to = m.duty ?? m.block?.at ?? m.path[0] ?? m.target
   const speed = 5.7 * (0.55 + 0.0045 * m.stamina)
   const f = Math.min(12, speed / Math.max(0.01, distance(m, to)))
   m.vx = (to.x - m.x) * f
   m.vy = (to.y - m.y) * f
 }
 function arrival(m: Officer) {
-  if (m.charge || m.push || (!m.moving && !m.queue.length)) return
+  if (m.duty || m.charge || m.push || (!m.moving && !m.queue.length)) return
   if (m.moving) {
     if (m.path.length || distance(m, m.target) > 0.42) return
     if (Math.abs(wrap(m.current.angle - m.angle)) > 0.12) return
@@ -144,10 +154,13 @@ function arrival(m: Officer) {
 export function tick(g: Game) {
   if (g.paused || g.end) return
   g.tick++
+  intercept(g)
+  guideDetail(g)
   for (const m of g.officers) drive(m)
   engage(g)
   updateWater(g)
   drivePush(g)
+  shove(g)
   const all = [...g.officers, ...g.crowd]
   for (const m of all) {
     m.oldX = m.x
@@ -157,15 +170,17 @@ export function tick(g: Game) {
   contacts(all)
   for (const m of all) stride(m)
   for (const m of g.officers) {
-    if (m.pace < 0.55 || m.contact || m.push) m.dir = sector(-Math.sin(m.angle), Math.cos(m.angle))
+    if (m.pace < 0.55 || (!m.duty && (m.contact || m.push))) m.dir = sector(-Math.sin(m.angle), Math.cos(m.angle))
     if (m.charge) m.target = { x: m.x, y: m.y }
     // Keep ground actually gained, without moving an outstanding waypoint or the shared formation.
-    if (m.push?.speed && !m.queue.length && m.y > m.target.y) m.target = { x: m.target.x, y: m.y }
+    if (m.push?.speed && !m.guarding && !m.queue.length && m.y > m.target.y) m.target = { x: m.target.x, y: m.y }
     arrival(m)
   }
+  checkDetail(g)
   g.front = inspect(g)
   g.passed += g.crowd.filter((m) => m.y <= exit).length
   if (g.front.breach || g.passed >= limit) g.end = 'breach'
   else if (g.front.closed) g.end = 'retaken'
-  g.crowd = g.crowd.filter((m) => m.y > exit)
+  g.crowd = g.crowd.filter((m) => m.y > exit && !offRoad(g, m))
+  detect(g)
 }

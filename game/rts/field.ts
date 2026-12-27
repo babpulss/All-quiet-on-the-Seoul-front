@@ -13,6 +13,7 @@ import { plantTicks, stepTicks } from './push'
 import { sprayJet, sprayMark, truck } from './water-view'
 
 const mint = '#68f5cf',
+  lilac = '#cabaff',
   orange = '#ff994c',
   blue = '#88caff',
   cream = '#f8efd4',
@@ -96,7 +97,7 @@ export class Field {
       this.lights.point(c, p.x, p.y, 280, 170, 0.15, 'gold')
     }
     c.restore()
-    const danger = g.front.danger <= 22
+    const danger = g.front.danger <= 22 || g.rear.intruders.length > 0
     const alarm = danger ? red : '#eb997d'
     for (let i = west; i < east; i += 1.25) floor(c, i, rear, 0.85, 0.15, alarm)
     floor(c, west, 30, east - west, 6, '#f4b24213')
@@ -109,12 +110,13 @@ export class Field {
   private people(t: number, blend: number, selected: Set<number>) {
     const c = this.c,
       g = this.ui.game
-    const actors = [...g.crowd, ...g.officers].map((m) => ({
-      m,
-      ...project(m.oldX + (m.x - m.oldX) * blend, m.oldY + (m.y - m.oldY) * blend)
-    }))
+    const actors = [...g.crowd, ...g.officers].map((m) => {
+      const p = project(m.oldX + (m.x - m.oldX) * blend, m.oldY + (m.y - m.oldY) * blend)
+      const behind = 'give' in m && (m.inCustody || g.rear.intruders.includes(m))
+      return { m, ...p, depth: p.y + (m.team >= 0 || behind ? 18 : 0) }
+    })
     // Keep the shields in front of the nearest row's feet, not buried under its heads.
-    actors.sort((a, b) => a.y - b.y + (a.m.team >= 0 ? 18 : 0) - (b.m.team >= 0 ? 18 : 0))
+    actors.sort((a, b) => a.depth - b.depth)
     for (const { m, x, y, scale } of actors) {
       const police = m.team >= 0,
         on = selected.has(m.id)
@@ -122,7 +124,8 @@ export class Field {
       const charging = 'charge' in m && m.charge
       const age = push ? g.tick - push.hit : 0
       const recoil = 'give' in m && m.give > 0 && m.y > m.oldY
-      const brace = push || (m.contact > 0 && m.role !== 'march' && !recoil)
+      const escort = ('duty' in m && m.duty) || ('inCustody' in m && m.inCustody)
+      const brace = push || (!escort && m.contact > 0 && m.role !== 'march' && !recoil)
       const moving = m.pace > 0.48
       const size = scale * (police ? 0.92 : 0.72 + 0.01 * (m.id % 7))
       const ms = m.steps * 420 + m.id * 97
@@ -152,9 +155,9 @@ export class Field {
         size,
         { variant: m.id % 6, frame }
       )
-      if (m.role === 'candle' && m.id % 3 !== 0)
+      if (!escort && m.role === 'candle' && m.id % 3 !== 0)
         this.street.candle(c, x + 5, y - 26 * (size - 1), t * 10, m.id)
-      if (m.role === 'march' && !m.contact) {
+      if (!escort && m.role === 'march' && !m.contact) {
         c.save()
         c.translate(x, y)
         c.scale(0.55, 0.55)
@@ -165,11 +168,12 @@ export class Field {
     for (const { m, x, y, scale } of actors) {
       if (!('stamina' in m)) continue
       const on = selected.has(m.id)
+      if (m.block || m.duty) ring(c, { x, y }, 12 * scale, m.duty ? mint : lilac, 2.5)
       if (on) {
         ring(c, { x, y: y - 1 }, 9 * scale, mint + 'bf', 1.3)
         const h = y - 44 * scale
         fill(c, x - 4, h - 1, 8, 4, ink)
-        fill(c, x - 3, h, 6, 2, m.charge ? orange : mint)
+        fill(c, x - 3, h, 6, 2, m.charge ? orange : m.guarding && !m.duty ? lilac : mint)
       }
       if (m.push?.front) {
         const age = g.tick - m.push.hit
@@ -191,7 +195,7 @@ export class Field {
       cam = this.ui.camera,
       g = this.ui.game
     const rearPoint = cam.screen({ x: west - 2.4, y: rear })
-    tag(c, rearPoint, '후방선', g.front.danger <= 22 ? red : '#f1ab96')
+    tag(c, rearPoint, '후방선', g.front.danger <= 22 || g.rear.intruders.length ? red : '#f1ab96')
     const goal = cam.screen({ x: east + 3.55, y: 33 })
     tag(c, goal, '수복선', '#ffdc81')
     for (const e of g.front.edges) {
@@ -217,6 +221,57 @@ export class Field {
       line(c, a.x, ay, b.x, by, color, e.linked ? 2 : 1.4)
       c.setLineDash([])
     }
+  }
+  private rear(t: number) {
+    const ui = this.ui, c = this.c, cam = ui.camera
+    const { intruders, shove, detail } = ui.game.rear
+    const pulse = 0.5 + 0.5 * Math.sin(t * 7)
+    for (const m of ui.game.officers) {
+      if (!m.block || m.duty || distance(m.block.at, m) < 1) continue
+      const here = cam.screen(m), at = cam.screen(m.block.at)
+      c.setLineDash([4, 5])
+      line(c, here.x, here.y, at.x, at.y, lilac, 1.5)
+      c.setLineDash([])
+      ring(c, at, 7, lilac)
+    }
+    for (const p of intruders) {
+      const at = cam.screen(p)
+      const urgent = shove?.actor === p
+      const color = urgent ? red : orange
+      const r = Math.max(10, 10 * at.scale)
+      ring(c, at, r, ink, 4)
+      ring(c, at, r, color)
+      if (urgent || detail?.actor === p) continue
+      const h = at.y - 36 * at.scale - pulse * 3
+      for (const dx of [-7, 7]) {
+        line(c, at.x + dx, h - 5, at.x, h, ink, 5)
+        line(c, at.x + dx, h - 5, at.x, h, color, 2.5)
+      }
+    }
+    if (detail && detail.phase !== 'return') {
+      const p = cam.screen(detail.actor)
+      const to = cam.screen({ x: detail.actor.x, y: rear - 1.2 })
+      c.setLineDash([3, 5])
+      line(c, p.x, p.y, to.x, to.y, mint, 2)
+      c.setLineDash([])
+      ring(c, to, 10, mint, 2)
+      tag(c, { x: to.x, y: Math.max(15, to.y - 48 * to.scale - 13) }, '인계', mint)
+      return
+    }
+    if (!shove) return
+    const top = ui.shoveMarker()
+    if (!top) return
+    const p = cam.screen(shove.actor)
+    const hot = ui.incidentAt(ui.cursor)
+    const color = hot ? cream : '#ff866a'
+    const h = p.y - 35 * p.scale
+    line(c, p.x, h, top.x, top.y, ink, 4)
+    line(c, p.x, h, top.x, top.y, color, 1.5)
+    fill(c, p.x - 3, h - 3, 6, 6, color)
+    fill(c, top.x - 55, top.y - 14, 110, 28, color)
+    fill(c, top.x - 31, top.y - 13, 85, 26, '#25191b')
+    label(c, '!', top.x - 43, top.y + 1, 17, ink)
+    label(c, '우클릭 체포', top.x + 11, top.y + 1, 13, cream)
   }
   private flow() {
     if (!this.ui.showFlow) return
@@ -316,6 +371,7 @@ export class Field {
     }
     for (const id of ui.ids) {
       const m = ui.game.officers[id]
+      if (m.block || m.duty) continue
       let from = cam.screen(m)
       for (const p of [m.current, ...m.queue]) {
         const goal = p.spots.find((s) => s.id === id)!
@@ -378,12 +434,13 @@ export class Field {
     this.front()
     this.flow()
     if (!ui.game.end && !ui.aiming) this.orders(now)
+    if (!ui.game.end) this.rear(t)
     const hover = ui.pick(ui.cursor)
     if (!ui.drag && !ui.game.end && !ui.aiming) {
       // A single label helps locate the speaker without marking the entire line.
       const reply = ui.radio.active
       const id = reply?.id ?? (ui.game.paused ? hover : -1)
-      if (id >= 0) {
+      if (id >= 0 && !ui.incidentAt(ui.cursor)) {
         const p = cam.screen(ui.game.officers[id])
         const {rank, name} = roster[id]
         const at = { x: p.x, y: p.y - p.scale * 46 - 14 }
@@ -393,7 +450,7 @@ export class Field {
     this.canvas.style.cursor =
       ui.drag?.button === 1
         ? 'grabbing'
-        : ui.aiming ? 'crosshair' : ui.handleAt(ui.cursor)
+        : ui.aiming ? 'crosshair' : ui.incidentAt(ui.cursor) ? 'pointer' : ui.handleAt(ui.cursor)
           ? 'grab'
           : hover !== -1
             ? 'pointer'

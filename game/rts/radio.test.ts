@@ -5,6 +5,9 @@ import { Radio, representative, roster } from './radio'
 import { clips } from './voice-clips'
 import { page } from './build'
 import { mouthShape } from './sound'
+import { detain } from './custody'
+import { guard } from './rear'
+import { dispatchCall } from '../drill-radio'
 
 test('lip frames follow the voice signal and return to rest outside the take', () => {
   const samples = new Float32Array(4800)
@@ -187,6 +190,7 @@ test('standalone game carries the complete, ordered voice bank and animated radi
   const html = await page()
   const media = JSON.parse(html.match(/id="media">([^<]+)</)![1])
   expect(media.replies).toStartWith('data:audio/mpeg;base64,')
+  expect(media.dispatch).toStartWith('data:audio/mpeg;base64,')
   expect(html.includes('radio-portrait')).toBeTrue()
   let tail = 0
   for (const [text, start, end] of Object.values(clips)) {
@@ -196,4 +200,55 @@ test('standalone game carries the complete, ordered voice bank and animated radi
     tail = end
   }
   expect(tail).toBeGreaterThan(80000)
+})
+
+test('field dispatch reports actual separation and handover once, never a pending order or an officer identity', () => {
+  const g = create()
+  const radio = new Radio()
+  guard(g, [29, 35])
+  while (g.tick < 150 && !g.rear.shove) tick(g)
+  g.paused = true
+  expect(detain(g, [], g.rear.shove!.actor)).toBe('')
+  radio.watch(g, 0)
+  expect(radio.active).toBeNull()
+  g.paused = false
+  const heard: string[] = []
+  for (let t = 0; t < 180; t++) {
+    tick(g)
+    const previous = radio.active
+    radio.watch(g, 50 * t)
+    const reply = radio.active
+    if (!reply || previous === reply || reply.id !== -1) continue
+    const code = g.rear.detail?.phase === 'escort' ? 'intervene' : 'handover'
+    const recording = dispatchCall({ code, tick: g.tick, message: '' })!.clip
+    expect(reply.text).toBe(recording.words)
+    expect(reply.file).toBe('dispatch')
+    expect(reply.start).toBeCloseTo(recording.start)
+    expect(reply.length).toBeCloseTo(recording.length)
+    heard.push(reply.key)
+  }
+  expect(heard).toEqual(['intervene', 'handover'])
+})
+
+test('double speed lets the separation clip finish before the handover report, even after return', () => {
+  const g = create()
+  const radio = new Radio()
+  guard(g, [29, 35])
+  while (!g.rear.shove && g.tick < 160) tick(g)
+  expect(detain(g, [], g.rear.shove!.actor)).toBe('')
+  let nextFree = 0
+  const heard: string[] = []
+  for (let i = 0; i < 270; i++) {
+    tick(g)
+    const now = i * 25
+    const previous = radio.active
+    radio.watch(g, now)
+    const reply = radio.active
+    if (!reply || reply === previous || reply.file !== 'dispatch') continue
+    expect(now).toBeGreaterThanOrEqual(nextFree)
+    nextFree = reply.until
+    heard.push(reply.key)
+  }
+  expect(heard).toEqual(['intervene', 'handover'])
+  expect(g.rear.handedOver).toBe(1)
 })

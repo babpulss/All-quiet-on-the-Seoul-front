@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { Session } from './session'
 import { distance } from './nav'
 import { tick } from './sim'
+import { guard } from './rear'
 
 test('start runs on the first click while Space lets the player plan first', () => {
   const ui = new Session()
@@ -156,4 +157,196 @@ test('a right press 17 screen pixels from a diamond grabs it, 19 pixels misses',
   expect(ui.drag?.turn?.fixed).toBe(left.turn.fixed)
   ui.begin(2, { x: left.at.x - 19, y: left.at.y })
   expect(ui.drag?.turn).toBeUndefined()
+})
+
+function pausedIncident() {
+  const ui = new Session()
+  ui.togglePlay()
+  guard(ui.game, ui.ids)
+  while (!ui.game.rear.shove && ui.game.tick < 160) tick(ui.game)
+  ui.pause()
+  return ui
+}
+
+test('R starts the first watch or queues it while paused, with no effect on the other squads', () => {
+  for (const paused of [false, true]) {
+    const ui = new Session()
+    if (paused) ui.pause()
+    ui.guard()
+    expect(ui.ready).toBe(false)
+    expect(ui.game.paused).toBe(paused)
+    expect(ui.game.officers.filter(m => m.guarding).map(m => m.id)).toEqual(ui.ids)
+    ui.guard()
+    expect(ui.game.officers.some(m => m.guarding)).toBe(false)
+  }
+})
+
+test('a projected right click assigns only two guards, preserving the selection and other orders', () => {
+  const ui = pausedIncident()
+  ui.choose(0)
+  const old = ui.game.officers.map(m => m.current)
+  const p = ui.game.rear.shove!.actor
+  ui.camera.zoomAt(ui.camera.screen(p), 1.9)
+  const hit = ui.camera.screen(p)
+  hit.y -= hit.scale * 18
+  ui.begin(2, hit)
+  expect(ui.preview()).toBeNull()
+  expect(ui.release(hit, false)).toBe(true)
+  expect(ui.game.rear.detail?.actor).toBe(p)
+  expect(ui.game.rear.detail?.pair.map(m => m.team)).toEqual([2, 2])
+  expect(ui.ids[0]).toBe(0)
+  expect(ui.game.officers.every(m => m.current === old[m.id])).toBe(true)
+  expect(ui.cancelSeparation()).toBe(true)
+  expect(ui.game.rear.detail).toBeUndefined()
+})
+
+test('a drag starting on a marked person still previews a line and never queues a separation', () => {
+  const ui = pausedIncident()
+  ui.ids = [24, 25]
+  const start = ui.camera.screen(ui.game.rear.shove!.actor)
+  const end = ui.camera.screen({ x: 64, y: 17 })
+  ui.begin(2, start)
+  ui.move(end)
+  expect(ui.preview()!.spots).toHaveLength(2)
+  expect(ui.release(end, false)).toBe(true)
+  expect(ui.game.rear.detail).toBeUndefined()
+  expect(ui.game.officers[24].moving).toBe(true)
+})
+
+test('dragging away and back to the marker cancels the line without ordering an arrest or a move', () => {
+  const ui = pausedIncident()
+  const mark = ui.shoveMarker()!
+  const before = ui.game.officers.map(m => m.current)
+  ui.begin(2, mark)
+  ui.move(ui.camera.screen({ x: 58, y: 23 }))
+  expect(ui.preview()?.spots).toHaveLength(12)
+  ui.move(mark)
+  expect(ui.preview()).toBeNull()
+  expect(ui.release(mark, false)).toBe(false)
+  expect(ui.game.rear.detail).toBeUndefined()
+  expect(ui.game.officers.every(m => m.current === before[m.id])).toBe(true)
+  ui.begin(2, mark)
+  expect(ui.release({ x: mark.x + 2, y: mark.y }, false)).toBe(true)
+})
+
+test('the handover pair alone never produces an empty formation for the renderer', () => {
+  const ui = pausedIncident()
+  const mark = ui.shoveMarker()!
+  ui.begin(2, mark)
+  expect(ui.release(mark, false)).toBe(true)
+  ui.selectPeers(ui.game.rear.detail!.pair[0].id)
+  expect(ui.ids).toHaveLength(2)
+  const from = ui.camera.screen({ x: 60, y: 24 })
+  const to = ui.camera.screen({ x: 66, y: 24 })
+  const pair = ui.ids
+  ui.ids = [pair[0]]
+  ui.begin(2, from)
+  expect(ui.preview()).toBeNull()
+  expect(ui.release(from, false)).toBe(false)
+  ui.ids = pair
+  ui.begin(2, from)
+  expect(ui.preview()).toBeNull()
+  ui.move(to)
+  expect(ui.preview()).toBeNull()
+  expect(ui.release(to, false)).toBe(false)
+  expect(ui.game.rear.detail?.phase).toBe('approach')
+})
+
+for (const last of ['water', 'separation']) {
+  test(`Escape cancels the latest paused order first when ${last} was last`, () => {
+    const ui = pausedIncident()
+    const water = () => {
+      const at = ui.camera.screen({ x: 60, y: 35 })
+      ui.aimWater()
+      ui.begin(0, at)
+      ui.release(at, false)
+    }
+    const separate = () => {
+      const mark = ui.shoveMarker()!
+      ui.begin(2, mark)
+      expect(ui.release(mark, false)).toBe(true)
+    }
+    for (const issue of last === 'water' ? [separate, water] : [water, separate]) issue()
+    expect(ui.game.rear.detail?.phase).toBe('approach')
+    expect(ui.game.water.shot).toBeDefined()
+    expect(ui.cancelPending()).toBe(true)
+    expect(!!ui.game.rear.detail).toBe(last === 'water')
+    expect(!!ui.game.water.shot).toBe(last === 'separation')
+    expect(ui.signal?.text).toContain(last === 'water' ? '분리 예약 유지' : '살수 예약 유지')
+    expect(ui.cancelPending()).toBe(true)
+    expect(ui.cancelPending()).toBe(false)
+    ui.togglePlay()
+    tick(ui.game)
+    expect(ui.game.water.left).toBe(2)
+    expect(ui.game.rear.detail).toBeUndefined()
+    expect(ui.game.officers.some(m => m.duty)).toBe(false)
+  })
+}
+
+test('hotkeys cannot send the player in a Q, F, R loop when only the handover pair is selected', () => {
+  const ui = pausedIncident()
+  const mark = ui.shoveMarker()!
+  ui.begin(2, mark)
+  expect(ui.release(mark, false)).toBe(true)
+  const pair = ui.game.rear.detail!.pair
+  ui.selectPeers(pair[0].id)
+  expect(ui.ids).toHaveLength(2)
+  ui.charge()
+  expect(ui.signal?.text).toContain('Esc')
+  ui.togglePlay()
+  for (let i = 0; i < 10; i++) tick(ui.game)
+  expect(ui.game.rear.detail?.phase).toBe('escort')
+  for (const act of ['charge', 'push', 'guard', 'stop'] as const) {
+    ui.signal = null
+    ui[act]()
+    expect(ui.signal).toMatchObject({ text: expect.stringContaining('복귀') })
+    expect(pair.every(m => m.duty && !m.push && !m.charge)).toBe(true)
+  }
+})
+
+test('an early F explains the missing contact and a squad charge leaves the responding pair on watch', () => {
+  const ui = new Session()
+  ui.guard()
+  const g = ui.game
+  for (let i = 0; i < 48; i++) tick(g)
+  const pair = g.officers.filter(m => m.block)
+  expect(pair).toHaveLength(2)
+  ui.push()
+  expect(ui.signal?.text).toContain('접근')
+  expect(pair.some(m => m.push)).toBe(false)
+  ui.charge()
+  expect(g.officers.filter(m => m.charge)).toHaveLength(10)
+  expect(pair.every(m => m.block && m.guarding && !m.charge)).toBe(true)
+  for (let i = 0; i < 5 * 20; i++) tick(g)
+  expect(g.rear.shove?.actor.id).toBe(59)
+})
+
+test('a cancelled water aim or an expired mark cannot detach or move a squad', () => {
+  const ui = pausedIncident()
+  const p = ui.camera.screen(ui.game.rear.shove!.actor)
+  const before = ui.game.officers[24].current
+  ui.aimWater()
+  ui.begin(2, p)
+  expect(ui.game.rear.detail).toBeUndefined()
+  expect(ui.aiming).toBe(false)
+  ui.begin(2, p)
+  ui.game.rear.shove = undefined
+  expect(ui.release(p, false)).toBe(false)
+  expect(ui.game.officers[24].current).toBe(before)
+  expect(ui.signal?.bad).toBe(true)
+})
+
+test('clicking the visible marker works at different zoom levels and does not expose a detached pivot', () => {
+  const ui = pausedIncident()
+  for (const zoom of [1, 2, 3]) {
+    ui.camera.focus([ui.game.rear.shove!.actor])
+    ui.camera.zoomAt(ui.camera.screen(ui.game.rear.shove!.actor), zoom)
+    const mark = ui.shoveMarker()
+    expect(mark).toBeDefined()
+    ui.begin(2, mark!)
+    expect(ui.release(mark!, false)).toBe(true)
+    expect(ui.game.rear.detail?.phase).toBe('approach')
+    expect(ui.handles()).toHaveLength(0)
+    expect(ui.cancelSeparation()).toBe(true)
+  }
 })

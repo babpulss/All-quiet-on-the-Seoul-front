@@ -1,12 +1,12 @@
 import { join } from 'node:path'
 const dir = import.meta.dir
 const roles = ['candle', 'lead', 'shield']
-const effects = ['gear', 'impact', 'plaza', 'steps', 'wave']
+const audio = ['gear', 'impact', 'plaza', 'steps', 'wave', 'dispatch']
 async function asset(key: string) {
   const path =
     key === 'replies'
       ? 'replies.mp3'
-      : effects.includes(key)
+      : audio.includes(key)
         ? '../media/audio/' + key + '.mp3'
         : '../../output/units/sprites/' + key + '.png'
   const file = Bun.file(join(dir, path))
@@ -24,7 +24,7 @@ export async function page() {
       define: { 'process.env.NODE_ENV': '"production"' }
     }),
     Bun.file(join(dir, 'style.css')).text(),
-    Promise.all([...sheets, ...effects, 'replies'].map(asset))
+    Promise.all([...sheets, ...audio, 'replies'].map(asset))
   ])
   if (!app.success) throw Error(app.logs.join('\n'))
   const js = (await app.outputs[0].text()).replace(/<\/script/gi, '<\\/script')

@@ -1,4 +1,5 @@
 import { clips } from './voice-clips'
+import { dispatchCall } from '../drill-radio'
 import type { Game } from './sim'
 import { distance } from './nav'
 
@@ -58,8 +59,18 @@ export function representative(ids: number[]) {
   return best
 }
 type Cue = keyof typeof clips
+type Report = 'intervene' | 'handover'
 type Request = 'single' | 'group' | 'line' | 'move' | 'back' | 'stop'
-export type Reply = { id: number; key: Cue; text: string; until: number; urgent: boolean }
+export type Reply = {
+  id: number
+  key: Cue | Report
+  text: string
+  until: number
+  urgent: boolean
+  file: 'replies' | 'dispatch'
+  start: number
+  length: number
+}
 const rookieId = roster.findIndex((m) => m.name === '김민재')
 const seniorId = roster.findIndex((m) => m.name === '강석현')
 const rankCue = (action: Exclude<Request, 'single'> | 'tired' | 'clash', rank: number) =>
@@ -72,16 +83,19 @@ export class Radio {
   private presses = 0
   private reported = false
   private calledForHelp = false
+  private lastDetailAt = -1
+  private reports: Report[] = []
 
   clear() {
     this.active = null
+    this.reports.length = 0
     this.lastId = -1
   }
 
   private say(id: number, key: Cue, now: number, urgent = false) {
     const [text, start, end] = clips[key]
     const until = now + end - start
-    this.active = { id, key, text, until, urgent }
+    this.active = { id, key, text, until, urgent, file: 'replies', start: start / 1000, length: (end - start) / 1000 }
   }
 
   call(game: Game, ids: number[], kind: Request, now = performance.now()) {
@@ -133,6 +147,21 @@ export class Radio {
   // A general warning must not mask the one personal exchange in a round.
   watch(game: Game, now = performance.now()) {
     if (game.end) return this.clear()
+    const detail = game.rear.detail
+    if (!game.paused && detail && detail.phase !== 'approach' && this.lastDetailAt !== detail.since) {
+      this.reports.push(detail.phase === 'escort' ? 'intervene' : 'handover')
+      this.lastDetailAt = detail.since
+    }
+    // The simulation can run at 2× while the recorded voices play at 1×.
+    if (!game.paused && this.reports.length) {
+      if (this.active?.file === 'dispatch' && this.active.until > now) return
+      const key = this.reports.shift()!
+      const { start, length, words } = dispatchCall({ code: key, tick: game.tick, message: '' })!.clip
+      this.lastId = -1
+      this.presses = 0
+      this.active = { id: -1, key, text: words, until: now + length * 1000, urgent: true, file: 'dispatch', start, length }
+      return
+    }
     if (this.active && now >= this.active.until) {
       const previous = this.active
       this.active = null

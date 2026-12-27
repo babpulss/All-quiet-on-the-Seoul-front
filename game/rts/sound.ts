@@ -1,6 +1,5 @@
 import type { Game } from './sim'
 import type { Reply } from './radio'
-import { clips } from './voice-clips'
 
 // Read a short window from the decoded mono recording, not from the ambient mix.
 export function mouthShape(samples: Float32Array, offset: number) {
@@ -17,7 +16,7 @@ export class Sound {
   private tracks = new Map<string, HTMLAudioElement>()
   private lastHit = 0
   private context?: AudioContext
-  private bank?: Promise<AudioBuffer>
+  private banks: Partial<Record<Reply['file'], Promise<AudioBuffer>>> = {}
   private source?: AudioBufferSourceNode
   private jet?: AudioBufferSourceNode
   private reply: Reply | null = null
@@ -82,28 +81,28 @@ export class Sound {
   private async speak(reply: Reply) {
     const ctx = (this.context ??= new AudioContext({ sampleRate: 24000 }))
     const ready = ctx.state === 'running' ? undefined : ctx.resume()
-    this.bank ??= fetch(this.media.replies)
+    const { file, start, length } = reply
+    const bank = this.banks[file] ??= fetch(this.media[file])
       .then((r) => r.arrayBuffer())
       .then((bytes) => ctx.decodeAudioData(bytes))
-    const [buffer] = await Promise.all([this.bank, ready])
+    const [buffer] = await Promise.all([bank, ready])
     // A newer command may already have superseded the first click during decode.
     if (reply !== this.reply || this.muted || document.hidden || performance.now() > reply.until) return
-    const [, start, end] = clips[reply.key]
     const gain = ctx.createGain()
     gain.gain.value = reply.urgent ? 0.86 : 0.71
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(gain).connect(ctx.destination)
-    this.origin = ctx.currentTime - start / 1000
+    this.origin = ctx.currentTime - start
     this.source = source
-    source.start(0, start / 1000, (end - start) / 1000)
-    reply.until = performance.now() + end - start
+    source.start(0, start, length)
+    reply.until = performance.now() + length * 1000
   }
   mouth(id: number) {
     const buffer = this.source?.buffer
     if (!buffer || this.reply?.id !== id || !this.context) return 0
     const at = this.context.currentTime - this.origin
-    if (at * 1000 >= clips[this.reply.key][2]) return 0
+    if (at >= this.reply.start + this.reply.length) return 0
     return mouthShape(buffer.getChannelData(0), Math.floor(at * buffer.sampleRate))
   }
   sync(game: Game, reply: Reply | null) {
@@ -118,7 +117,7 @@ export class Sound {
       this.reply = reply
       if (reply)
         void this.speak(reply).catch(() => {
-          this.bank = undefined
+          this.banks[reply.file] = undefined
         })
     }
     // The map is paused at startup and during planning, but deliberate clicks still answer.

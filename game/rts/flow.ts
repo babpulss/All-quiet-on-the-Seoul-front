@@ -24,6 +24,13 @@ export function crowdAtStart(g: Game, random: () => number) {
   }
 }
 function steer(p: Walker, holes: Edge[], tick: number) {
+  if (p.leaving) {
+    p.give = Math.max(0, p.give - 1)
+    const back = tick < p.leaving.after
+    p.vx = back ? 0 : Math.sign(p.leaving.curb - p.x) * 3.2
+    p.vy = back ? 1.8 : 0
+    return
+  }
   let dx = 0,
     speed = 2.45 + p.patience * 0.75
   if (p.y > 36) speed *= 0.22
@@ -52,6 +59,7 @@ function steer(p: Walker, holes: Edge[], tick: number) {
   p.vy += 0.32 * (-speed - p.vy)
 }
 export function braces(m: Officer, q: Officer) {
+  if (m.duty || q.duty) return false
   const gap = m.y - q.y
   return (
     gap > 0.63 && gap <= 1.78 && Math.abs(m.x - q.x) <= 1.1 &&
@@ -70,18 +78,24 @@ function support(m: Officer, men: Officer[]) {
 export function engage(g: Game) {
   const holes = g.front.edges.filter((e) => e.open)
   for (const p of g.crowd) {
+    if (p.inCustody) continue
     p.density = 0
     for (const q of g.crowd) {
-      if (p === q || Math.abs(p.x - q.x) > 2.1) continue
+      if (p === q || q.inCustody || Math.abs(p.x - q.x) > 2.1) continue
       if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 < 4.4) p.density++
     }
     steer(p, holes, g.tick)
   }
   for (const m of g.officers) {
+    if (m.duty) {
+      m.support = m.load = 0
+      continue
+    }
     m.support = support(m, g.officers)
     let weight = 0,
       crowded = 0
     for (const p of g.crowd) {
+      if (p.inCustody || p.leaving) continue
       const dx = p.x - m.x,
         dy = p.y - m.y
       if (Math.abs(dx) > 2.2 || dy > 5 || dy < -1.6) continue
@@ -111,6 +125,7 @@ export function engage(g: Game) {
   // shields touch. A detached officer has no spring back to the old group.
   for (const a of g.officers) {
     for (const b of g.officers) {
+      if (a.duty || b.duty) continue
       const gap = b.x - a.x
       if (gap < 0.6 || gap > 1.72 || Math.abs(a.y - b.y) > 2.1 || (!a.contact && !b.contact)) continue
       if (Math.abs(a.target.y - b.target.y) > 0.65 || distance(a.target, b.target) > 1.8) continue

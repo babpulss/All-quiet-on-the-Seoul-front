@@ -34,6 +34,7 @@ export function updateWater(g: Game) {
   // Apply a temporary flow, not a position change. People can slide
   // around the edges and still collide with both rows of shields.
   for (const p of g.crowd) {
+    if (p.inCustody) continue
     const d = distance(p, at)
     if (d >= sprayRadius) continue
     p.give = Math.max(6, p.give)

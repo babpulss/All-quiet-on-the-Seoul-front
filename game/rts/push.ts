@@ -2,6 +2,7 @@ import type { Officer, Walker } from './body'
 import { braces, contactRange, contactTicks } from './flow'
 import { facing, spacing } from './orders'
 import { distance, open } from './nav'
+import { standDown, turnBack } from './rear'
 import type { Game } from './sim'
 
 // At 20 Hz: plant for a quarter second, take one step, recover between efforts.
@@ -15,7 +16,7 @@ const chargeSpeed = 9.5
 function against(m: Officer, p: Walker) {
   const dx = p.x - m.x, dy = p.y - m.y
   return (
-    dy > 0 && dx * dx + dy * dy <= contactRange ** 2 &&
+    !p.inCustody && !p.leaving && dy > 0 && dx * dx + dy * dy <= contactRange ** 2 &&
     dy * Math.cos(m.angle) - dx * Math.sin(m.angle) > 0.25
   )
 }
@@ -28,6 +29,7 @@ export function pushLine(g: Game, ids: number[], charged = false) {
   const back = new Set<Officer>()
   let wait = Infinity
   const ready = g.officers.filter((m) => {
+    if (m.duty) return false
     if (m.push || m.pushReadyAt > g.tick || (m.charge && !charged)) {
       if (selected.has(m.id) && m.pushReadyAt > g.tick) wait = Math.min(wait, m.pushReadyAt - g.tick)
       return false
@@ -72,6 +74,7 @@ export function chargeLine(g: Game, ids: number[]) {
   // pass through a stationary teammate or charge from point-blank range.
   const men = ids.map((id) => g.officers[id]).sort((a, b) => b.y - a.y)
   for (const m of men) {
+    if (m.duty || m.block) continue
     if (m.charge || m.push || m.contact || m.chargeReadyAt > g.tick || m.pushReadyAt > g.tick) continue
     if (m.stamina < chargeCost + effort || Math.cos(m.angle) < 0.5) continue
     const n = facing(m.angle)
@@ -89,6 +92,7 @@ export function charge(g: Game, ids: number[]) {
   if (g.end) return []
   const runners = chargeLine(g, ids)
   for (const m of runners) {
+    standDown(m)
     m.charge = g.tick + 1
     m.moving = false
     m.queue = []
@@ -145,7 +149,10 @@ function strike(g: Game) {
     const force = (0.6 + m.stamina / 250) * Math.cos(m.angle) / (1 + 0.12 * m.load)
     action.speed = force * (helpers.length ? 3.6 : 1.95) * (action.charged ? 1.2 : 1)
     for (const r of helpers) r.action.speed = Math.max(r.action.speed, action.speed)
-    for (const p of contact) p.give = Math.max(p.give, stepTicks + 4)
+    for (const p of contact) {
+      p.give = Math.max(p.give, stepTicks + 4)
+      turnBack(g, p)
+    }
   }
   for (const { m, action } of group) {
     if (!action.speed) {
@@ -163,6 +170,7 @@ export function drivePush(g: Game) {
   if (g.officers.some((m) => m.charge)) meetLine(g)
   if (g.officers.some((m) => m.push?.hit === g.tick)) strike(g)
   for (const m of g.officers) {
+    if (m.duty) continue
     if (m.push && g.tick >= m.push.hit + stepTicks) m.push = undefined
     if (!m.push) {
       // A dense returning crowd can take the step back while shields reset.

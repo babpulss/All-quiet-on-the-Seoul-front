@@ -6,6 +6,7 @@
   --mint: #7ce7cb;
   --orange: #ffab6b;
   --gold: #ffd286;
+  --lilac: #c8b5ff;
   --line: #39475a;
   --dim: #a7b5c6;
   --ink: #0b121b;
@@ -198,6 +199,38 @@ footer {
 .warn div,
 .lost h2 {
   color: #ff967b;
+}
+.rear-status {
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.rear-status svg {
+  width: 22px;
+  height: 22px;
+}
+.rear-status span {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.rear-status.watch {
+  color: var(--lilac);
+}
+.rear-status.danger {
+  color: var(--orange);
+}
+.rear-status.danger span {
+  color: #ffdfae;
+}
+.rear-status.transfer {
+  color: var(--mint);
 }
 .tools {
   margin-left: auto;
@@ -426,6 +459,19 @@ nav button[aria-pressed='true'] {
   height: 100%;
   image-rendering: pixelated;
 }
+.dispatch {
+  color: var(--gold);
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 1px solid #78664b;
+  background: #2d2b28;
+}
+.dispatch svg {
+  width: 26px;
+  height: 26px;
+}
 .identity {
   display: grid;
   align-content: center;
@@ -492,7 +538,7 @@ nav button[aria-pressed='true'] {
 .orders {
   margin-left: auto;
   display: grid;
-  grid-template-columns: repeat(3, 86px) 136px;
+  grid-template-columns: repeat(4, 80px) 130px;
   grid-template-rows: repeat(2, 32px);
   gap: 5px;
 }
@@ -518,6 +564,9 @@ nav button[aria-pressed='true'] {
 .orders .water {
   --accent: #91cdff;
 }
+.orders .guard {
+  --accent: var(--lilac);
+}
 .skill span {
   display: flex;
   align-items: center;
@@ -542,7 +591,7 @@ nav button[aria-pressed='true'] {
 }
 .orders .stop,
 .orders .primary {
-  grid-column: 4;
+  grid-column: 5;
   font-size: 12px;
 }
 .scrim {
@@ -621,9 +670,9 @@ dd {
 .result.lost {
   border-top-color: var(--orange);
 }
-@media (max-width: 1240px) {
+@media (max-width: 1439px) {
   .orders {
-    grid-template-columns: repeat(3, 76px) 109px;
+    grid-template-columns: repeat(4, 72px) 109px;
   }
   header,
   footer {
@@ -708,7 +757,7 @@ dd {
     bottom: 6px;
   }
 }
-@media (min-width: 781px) and (max-width: 1010px) {
+@media (min-width: 881px) and (max-width: 1100px) {
   .selection .caption {
     font-size: 11px;
   }
@@ -734,9 +783,20 @@ dd {
     font-size: 11px;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 1050px) {
+  .rear-status {
+    font-size: 12px;
+    padding-left: 8px;
+  }
+  .rear-status svg,
+  .dispatch {
+    display: none;
+  }
+  .rear-status span {
+    font-size: 11px;
+  }
   .orders {
-    grid-template-columns: repeat(3, 62px) 64px;
+    grid-template-columns: repeat(4, 62px) 64px;
     gap: 3px;
   }
   .orders button {
@@ -749,8 +809,12 @@ dd {
     padding: 2px 4px;
     font-size: 10px;
   }
+  .orders button:not(.skill) kbd {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
   .tools time,
-  .orders button:not(.skill) kbd,
   .squad img,
   .brand small {
     display: none;
@@ -782,7 +846,7 @@ dd {
     display: none;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 880px) {
   .orders button {
     padding: 0 5px;
     font-size: 12px;
@@ -874,7 +938,7 @@ dd {
     font-size: 10px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 575px) {
   #root {
     grid-template-rows: 52px minmax(0, 1fr) 170px;
   }
@@ -891,11 +955,15 @@ dd {
   }
   footer .orders {
     grid-row: 3;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     margin-left: 0;
   }
   .radio-call {
     width: 48px;
     height: 48px;
+  }
+  .rear-status:not(.danger, .watch, .transfer),
+  header:has(.rear-status:is(.danger, .watch, .transfer)) .brand {
+    display: none;
   }
 }

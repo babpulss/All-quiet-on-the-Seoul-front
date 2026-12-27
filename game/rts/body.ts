@@ -27,8 +27,19 @@ export type Officer = Body & {
   pushReadyAt: number
   charge?: number
   chargeReadyAt: number
+  guarding?: boolean
+  block?: { actor: Walker; at: Point }
+  duty?: Point
 }
-export type Walker = Body & { patience: number; lane: number; give: number; density: number }
+export type Walker = Body & {
+  patience: number
+  lane: number
+  give: number
+  density: number
+  blocked?: number
+  inCustody?: boolean
+  leaving?: { curb: number; after: number }
+}
 export function body(id: number, team: number, role: string, p: Point): Body {
   return {
     id,

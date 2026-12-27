@@ -92,8 +92,8 @@ function incursion(people: Walker[], men: Officer[]) {
 }
 
 export function inspect(g: Game): Front {
-  const men = g.officers,
-    people = g.crowd
+  const men = g.rear.detail ? g.officers.filter(m => !m.duty) : g.officers,
+    people = g.rear.detail ? g.crowd.filter(p => !p.inCustody) : g.crowd
   const edges = trace(men, people)
   const danger = incursion(people, men)
   const closed = edges.every(secured)

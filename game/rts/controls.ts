@@ -110,7 +110,7 @@ export function box(g: Game, c: Camera, a: Point, b: Point, append = false) {
 }
 export function plan(g: Game, ids: number[], a: Point, b?: Point, append = false) {
   return deploy(
-    ids.map((id) => g.officers[id]),
+    ids.map((id) => g.officers[id]).filter(m => !m.duty),
     a,
     b,
     append
