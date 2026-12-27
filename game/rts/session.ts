@@ -3,7 +3,9 @@ import { box, Camera, plan } from './controls'
 import { distance } from './nav'
 import { whole, turn, type Turn, type Plan } from './orders'
 import { Radio } from './radio'
-import { create, halt, order, type Game } from './sim'
+import { charge, chargeCost, effort, push } from './push'
+import { spray } from './water'
+import { create, halt, hz, order, type Game } from './sim'
 
 type Drag = { button: number; from: Point; to: Point; turn?: Turn; queuedTurn: boolean }
 export class Session {
@@ -13,6 +15,7 @@ export class Session {
   ids: number[] = []
   showFlow = false
   ready = true
+  aiming = false
   drag: Drag | null = null
   cursor: Point = { x: -500, y: -500 }
   append = false
@@ -27,6 +30,7 @@ export class Session {
     this.signal = { text, bad, until: performance.now() + 1750 }
   }
   clear() {
+    this.aiming = false
     this.drag = null
     this.cursor = { x: -500, y: -500 }
   }
@@ -45,6 +49,7 @@ export class Session {
     this.signal = null
   }
   private select(ids: number[], add: boolean, toggle = true) {
+    this.aiming = false
     const before = this.ids
     if (!add) this.ids = ids
     else if (toggle && ids.every((id) => before.includes(id)))
@@ -78,6 +83,60 @@ export class Session {
     halt(this.game, this.ids)
     this.radio.call(this.game, this.ids, 'stop')
     this.notice('현 위치 정지')
+  }
+  charge() {
+    if (this.game.end) return
+    if (!this.ids.length) return this.notice('돌진할 대원을 선택하세요', true)
+    this.clear()
+    const g = this.game
+    const runners = charge(g, this.ids)
+    if (!runners.length) {
+      const men = this.ids.map((id) => g.officers[id])
+      if (men.some((m) => m.charge)) return
+      const wait = Math.min(...men.map((m) => Math.max(m.chargeReadyAt, m.pushReadyAt) - g.tick))
+      if (wait > 0) return this.notice(Math.ceil(wait / hz) + '초 후 다시 돌진할 수 있습니다')
+      if (men.every((m) => m.stamina < chargeCost + effort)) return this.notice('지친 대원을 교대하세요', true)
+      return this.notice('앞줄에 붙었다면 F로 밀어내세요', true)
+    }
+    if (this.ready) this.togglePlay()
+    this.radio.call(g, runners.map((m) => m.id), 'move')
+    this.notice('방패 돌진' + (g.paused ? ' 예약' : '') + ' · ' + runners.length + '명')
+  }
+  cancelWater() {
+    const w = this.game.water
+    if (!this.aiming && (!w.shot || w.shot.start <= this.game.tick)) return false
+    this.clear()
+    w.shot = undefined
+    this.signal = null
+    return true
+  }
+  aimWater() {
+    if (this.game.end || this.cancelWater()) return
+    const w = this.game.water
+    if (!w.left) return this.notice('살수차를 모두 사용했습니다', true)
+    const wait = w.readyAt - this.game.tick
+    if (wait > 0) return this.notice(Math.ceil(wait / hz) + '초 후 다시 사용할 수 있습니다')
+    this.signal = null
+    this.drag = null
+    this.aiming = true
+  }
+  push() {
+    if (this.game.end) return
+    this.aiming = false
+    if (!this.ids.length) return this.notice('먼저 대원을 선택하세요', true)
+    const line = push(this.game, this.ids)
+    if (!line.front.length) {
+      if (this.ids.some((id) => this.game.officers[id].push)) return
+      if (this.ids.some((id) => this.game.officers[id].charge)) return this.notice('돌진 중 · 접촉하면 자동으로 밉니다')
+      if (line.wait) return this.notice(Math.ceil(line.wait / hz) + '초 후 다시 밀 수 있습니다')
+      if (this.ids.every((id) => this.game.officers[id].stamina < effort))
+        return this.notice('지친 대원을 교대하세요', true)
+      return this.notice('앞줄에 붙거나 Q로 돌진하세요', true)
+    }
+    this.clear()
+    if (this.ready) this.togglePlay()
+    const ranks = '앞줄 ' + line.front.length + '명' + (line.back.length ? ' · 뒷줄 ' + line.back.length + '명' : '')
+    this.notice((this.game.paused ? '밀기 예약' : '밀어내기') + '　' + ranks)
   }
   pick(p: Point) {
     let best = Infinity,
@@ -129,6 +188,10 @@ export class Session {
   }
   begin(button: number, from: Point) {
     if (this.game.end) return
+    if (this.aiming && button === 2) {
+      this.cancelWater()
+      return
+    }
     const handle = button === 2 ? this.handleAt(from) : undefined
     this.drag = { button, from, to: from, turn: handle?.turn, queuedTurn: this.append }
     this.cursor = from
@@ -142,7 +205,7 @@ export class Session {
   }
   selected() {
     const d = this.drag
-    if (!d || d.button !== 0 || distance(d.from, d.to) <= 6) return this.ids
+    if (this.aiming || !d || d.button !== 0 || distance(d.from, d.to) <= 6) return this.ids
     const marked = box(this.game, this.camera, d.from, d.to, this.append)
     return this.append ? [...new Set([...this.ids, ...marked])] : marked
   }
@@ -161,6 +224,16 @@ export class Session {
     this.append = append
     const preview = this.preview()
     this.drag = null
+    if (this.aiming && d.button === 0) {
+      if (!spray(this.game, this.camera.ground(p))) {
+        this.notice('차도 안을 선택하세요', true)
+        return false
+      }
+      this.aiming = false
+      if (this.ready) this.togglePlay()
+      this.notice(this.game.paused ? '살수 예약 · Esc로 취소' : '살수 개시')
+      return false
+    }
     if (d.button === 0) {
       const boxSelect = distance(d.from, p) > 6
       if (boxSelect) this.select(box(this.game, this.camera, d.from, p, append), append, false)

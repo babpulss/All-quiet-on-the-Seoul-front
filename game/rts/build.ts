@@ -14,7 +14,7 @@ async function asset(key: string) {
 }
 export async function page() {
   const sheets = roles.flatMap((role) => ['idle', 'move', 'brace'].map((clip) => role + '-' + clip))
-  sheets.push('march-idle', 'march-move')
+  sheets.push('march-idle', 'march-move', 'water-act')
   const [app, css, media] = await Promise.all([
     Bun.build({
       entrypoints: [join(dir, 'main.tsx')],

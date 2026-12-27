@@ -4,6 +4,8 @@ import { distance, move, west, east, kerb } from './nav'
 import { reach, type Edge } from './front'
 import type { Game } from './sim'
 
+export const contactRange = 1.49, contactTicks = 6
+
 export function crowdAtStart(g: Game, random: () => number) {
   const n = g.seed === 1 ? 108 : 80 + Math.floor(random() * 71)
   const width = 24
@@ -49,12 +51,18 @@ function steer(p: Walker, holes: Edge[], tick: number) {
   p.vx += 0.38 * (side - p.vx)
   p.vy += 0.32 * (-speed - p.vy)
 }
+export function braces(m: Officer, q: Officer) {
+  const gap = m.y - q.y
+  return (
+    gap > 0.63 && gap <= 1.78 && Math.abs(m.x - q.x) <= 1.1 &&
+    distance(m, q) <= 1.78 && Math.cos(q.angle - m.angle) >= 0.61
+  )
+}
 function support(m: Officer, men: Officer[]) {
   if (Math.cos(m.angle) < 0.5) return 0
   let weight = 0
   for (const q of men) {
-    if (m === q || q.y >= m.y - 0.63 || m.y - q.y > 1.78 || Math.abs(m.x - q.x) > 1.1) continue
-    if (distance(m, q) > 1.78 || Math.cos(q.angle - m.angle) < 0.61) continue
+    if (!braces(m, q)) continue
     weight += Math.min(1, 1.3 - Math.abs(m.x - q.x) * 0.55) * (0.5 + q.stamina / 200)
   }
   return Math.min(1.35, weight)
@@ -78,9 +86,9 @@ export function engage(g: Game) {
         dy = p.y - m.y
       if (Math.abs(dx) > 2.2 || dy > 5 || dy < -1.6) continue
       if (dy >= 0) crowded++
-      if (dx * dx + dy * dy > 1.49 ** 2 || dy < -0.45) continue
+      if (dx * dx + dy * dy > contactRange ** 2 || dy < -0.45) continue
       weight += 0.7 + Math.min(1, p.density / 7) * 0.38
-      p.contact = m.contact = 6
+      p.contact = m.contact = contactTicks
     }
     const onset = weight > 0
     m.load += (Math.min(2, weight * 0.5 + (onset ? crowded * 0.068 : 0)) - m.load) * 0.24
@@ -181,7 +189,7 @@ export function contacts(all: Body[]) {
         f = (gap - d) / d
       let share = 0.5
       if (shield) {
-        a.contact = b.contact = 6
+        a.contact = b.contact = contactTicks
         share = dy > 0 ? 0.012 : 0.17
       } else if (a.team >= 0) {
         // A moving reserve takes a place behind the front without bulldozing it.

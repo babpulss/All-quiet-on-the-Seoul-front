@@ -4,6 +4,7 @@ import { Sprites } from '../../art/units/sprites'
 import { Field } from './field'
 import { secured } from './front'
 import { squadKeys } from './controls'
+import { chargeLine, pushLine } from './push'
 import { Session } from './session'
 import { hz, tick, limit } from './sim'
 import { Sound } from './sound'
@@ -24,6 +25,9 @@ const paths = {
   quiet: 'M3 9H7L12 5V19L7 15H3ZM16 9L22 15M16 15L22 9',
   fit: 'M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14 M10 12H14 M12 10V14',
   stop: 'M5 5H19V19H5Z',
+  push: 'M5 5L12 12L19 5M5 12L12 19L19 12',
+  charge: 'M2 6H8M1 11H6M3 16H8M11 6L16 4L21 6V12Q21 17 16 20Q11 17 11 12Z',
+  water: 'M4 14Q4 10 12 2Q20 10 20 14A8 8 0 0 1 4 14ZM8 14Q8 17 11 18',
   guide: 'M8 8a4 4 0 1 1 6 3.5Q12 13 12 15M12 18v.4',
   flag: 'M4 21V4H20L16 9 20 14H4'
 }
@@ -91,6 +95,30 @@ function HUD() {
   const selected = ui.selected()
   const parts = g.squads.map((s) => s.members.filter((m) => selected.includes(m.id)).length)
   const count = selected.length
+  const men = selected.map((id) => g.officers[id])
+  const charging = men.some((m) => m.charge)
+  const canRun = chargeLine(g, selected).length > 0
+  const runWait = count ? Math.min(...men.map((m) => Math.max(m.chargeReadyAt, m.pushReadyAt))) - g.tick : 0
+  const runLabel = charging
+    ? paused ? '돌진 예약' : '돌진 중'
+    : runWait > 0 ? '돌진 ' + Math.ceil(runWait / hz) + '초' : '방패 돌진'
+  const water = g.water
+  const aimed = water.shot && water.shot.start > g.tick
+  const waterLabel = ui.aiming ? '지점 선택'
+    : water.shot ? aimed ? '살수 예약' : '살수 중'
+    : !water.left ? '사용 완료'
+    : water.readyAt > g.tick ? '살수 ' + Math.ceil((water.readyAt - g.tick) / hz) + '초' : '살수차'
+  const line = pushLine(g, selected)
+  const pushing = selected.map((id) => g.officers[id].push).find(Boolean)
+  const supported = line.back.length > 0
+  const canPush = line.front.length > 0
+  const recovering = !canPush && line.wait > 0
+  const joined = supported && line.back.some((m) => line.selected.has(m.id))
+  const pushLabel = pushing
+    ? paused && pushing.hit > g.tick ? '밀기 예약' : '미는 중'
+    : recovering
+      ? '밀기 ' + Math.ceil(line.wait / hz) + '초'
+      : supported ? '함께 밀기' : '밀기'
   const reply = ui.radio.active
   const speaker = reply?.id ?? representative(selected)
   const officer = g.officers[speaker]
@@ -215,17 +243,23 @@ function HUD() {
             전체 보기 <kbd>0</kbd>
           </button>
         )}
-        {!g.end && !confirm && !help && (message || ui.ready || paused) && (
+        {!g.end && !confirm && !help && (message || ui.aiming || ui.ready || paused || joined) && (
           <div className={'hint ' + (message?.bad ? 'warn' : '')}>
             {message ? (
               message.text
+            ) : ui.aiming ? (
+              <>
+                <kbd>좌클릭</kbd> 살수 지점 지정 <b>·</b> <kbd>우클릭 / Esc</kbd> 취소
+              </>
             ) : ui.ready ? (
               <>
                 <kbd>1~3</kbd> 분대 선택 <b>·</b> <kbd>4</kbd> 전체 <b>·</b>{' '}
                 <kbd>좌드래그</kbd> 묶음 선택 <b>·</b>{' '}
                 <kbd>우드래그</kbd> 진형 배치
-                <span className="first-order">첫 명령으로 시작</span>
+                <span className="first-order"><kbd>Q</kbd> 돌진</span>
               </>
+            ) : joined && !paused ? (
+              <>뒷줄 합류 <b>·</b> <kbd>F</kbd> 함께 밀기</>
             ) : (
               <>
                 <kbd>Space</kbd> 작전 재개 <b>·</b> 정지 중에도 명령 가능
@@ -275,6 +309,9 @@ function HUD() {
                       ['Shift + 선택', '숫자로 분대 추가·해제 · 드래그로 교전 대원도 추가'],
                       ['우클릭', '선택한 대원만 이동'],
                       ['우드래그', '폭과 기울기 지정 · 양방향 모두 남쪽 정면'],
+                      ['Q · 방패 돌진', '대기 대원이 전진해 첫 접촉에 밀어냅니다.'],
+                      ['F · 밀기', '교전 중인 앞줄이나 붙어 있는 뒷줄로 밀기'],
+                      ['E · 살수차', '좌클릭으로 지점 지정 · 우클릭으로 취소 · 2회'],
                       ['◇ 끝점 우드래그', '반대편 대원을 축으로 대열 회전'],
                       ['Shift + 우클릭', '다음 명령 예약'],
                       ['Space / S', '전술 정지·재개 / 선택 대원 정지'],
@@ -333,7 +370,8 @@ function HUD() {
                 <div>
                   <strong>{id + 1}분대</strong>
                   <span>
-                    {contact ? '접촉 ' + contact + '명' : members.some((m) => m.moving) ? '이동 중' : '대기'}
+                    {members.some((m) => m.charge) ? '돌진' : members.some((m) => m.push) ? '밀기'
+                      : contact ? '접촉 ' + contact + '명' : members.some((m) => m.moving) ? '이동 중' : '대기'}
                   </span>
                   <i title="체력">
                     <b
@@ -403,8 +441,42 @@ function HUD() {
             </div>
           </div>
         </div>
-        <div className="orders">
-          <button disabled={!count || !!g.end} title="선택 대원 정지" onClick={() => action(() => ui.stop())}>
+        <div className="orders" role="group" aria-label="전장 명령">
+          <button
+            className={'skill charge ' + (charging ? 'active' : canRun ? 'available' : '')}
+            title="대기 대원이 전진해 첫 접촉에 밀어냅니다 (Q)"
+            aria-label="방패 돌진"
+            aria-keyshortcuts="Q"
+            disabled={!count || !!g.end || help || confirm}
+            onClick={() => action(() => ui.charge())}
+          >
+            <span><Icon name="charge" /><kbd>Q</kbd></span>
+            {runLabel}
+          </button>
+          <button
+            className={'skill push ' + (pushing || supported ? 'active' : canPush ? 'available' : '')}
+            title="교전 중인 앞줄 또는 바로 뒤에서 받치는 대원으로 밀기 (F)"
+            aria-label="밀기"
+            aria-keyshortcuts="F"
+            disabled={!count || !!g.end || help || confirm}
+            onClick={() => action(() => ui.push())}
+          >
+            <span><Icon name="push" /><kbd>F</kbd></span>
+            {pushLabel}
+          </button>
+          <button
+            className={'skill water ' + (ui.aiming || water.shot ? 'active' : water.readyAt <= g.tick ? 'available' : '')}
+            title="차도를 클릭해 잠시 인파를 물러나게 합니다 (E)"
+            aria-label={'살수차 ' + water.left + '회'}
+            aria-keyshortcuts="E"
+            aria-pressed={ui.aiming}
+            disabled={!!g.end || help || confirm || !water.left}
+            onClick={() => action(() => ui.aimWater())}
+          >
+            <span><Icon name="water" /><b>×{water.left}</b><kbd>E</kbd></span>
+            {waterLabel}
+          </button>
+          <button className="stop" disabled={!count || !!g.end || help || confirm} title="선택 대원 정지" onClick={() => action(() => ui.stop())}>
             <Icon name="stop" />
             정지 <kbd>S</kbd>
           </button>
@@ -445,11 +517,12 @@ function bind(canvas: HTMLCanvasElement) {
     canvas.setPointerCapture(e.pointerId)
     ui.append = e.shiftKey
     ui.begin(e.button, pos(e))
+    if (!ui.drag) update()
   }
   canvas.onpointermove = (e) => ui.move(pos(e))
   canvas.onpointercancel = () => ui.clear()
   canvas.onpointerleave = () => {
-    if (!ui.drag) ui.clear()
+    if (!ui.drag) ui.cursor = { x: -500, y: -500 }
   }
   canvas.onpointerup = (e) => {
     if (!ui.drag || ui.drag.button !== e.button) return
@@ -501,6 +574,7 @@ function bind(canvas: HTMLCanvasElement) {
           confirm = false
           return
         }
+        if (ui.cancelWater()) return
         if (!ui.drag) {
           ui.ids = []
           ui.radio.clear()
@@ -519,6 +593,9 @@ function bind(canvas: HTMLCanvasElement) {
       if (help || confirm) return
       if (e.code === 'Space') ui.pause()
       if (e.code === 'KeyV') ui.showFlow = !ui.showFlow
+      if (e.code === 'KeyQ') ui.charge()
+      if (e.code === 'KeyE') ui.aimWater()
+      if (e.code === 'KeyF') ui.push()
       if (e.code === 'KeyS' || e.code === 'Backspace') ui.stop()
       if (e.code === 'Digit0' || e.code === 'Home') ui.camera.reset()
       if (e.code === 'Enter' && ui.ready) ui.togglePlay()
@@ -569,6 +646,8 @@ async function start() {
 
       while (acc >= 1000 / hz) {
         tick(ui.game)
+        if (ui.game.officers.some((m) => m.charge === ui.game.tick)) sound.play('gear', 0.22)
+        if (ui.game.officers.some((m) => m.push?.hit === ui.game.tick)) sound.impact(0.44)
         acc -= 1000 / hz
       }
       if (ui.game.end) {

@@ -19,6 +19,7 @@ export class Sound {
   private context?: AudioContext
   private bank?: Promise<AudioBuffer>
   private source?: AudioBufferSourceNode
+  private jet?: AudioBufferSourceNode
   private reply: Reply | null = null
   private origin = 0
   constructor(private media: Record<string, string>) {}
@@ -39,7 +40,38 @@ export class Sound {
     void sound.play().catch(() => {})
   }
   private stopEffects() {
+    this.spray(false)
     for (const sound of this.tracks.values()) sound.pause()
+  }
+  private spray(on: boolean) {
+    if (!on) {
+      this.jet?.stop()
+      this.jet = undefined
+      return
+    }
+    if (this.jet) return
+    // Short filtered noise loop, independent of the radio's voice buffer.
+    const ctx = (this.context ??= new AudioContext({ sampleRate: 24000 }))
+    if (ctx.state === 'suspended') void ctx.resume()
+    const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    let low = 0
+    for (let i = 0; i < data.length; i++) {
+      const noise = Math.random() * 2 - 1
+      low += (noise - low) * 0.12
+      data[i] = 0.12 * low + 0.021 * noise
+    }
+    const jet = ctx.createBufferSource()
+    jet.buffer = buffer
+    jet.loop = true
+    jet.connect(ctx.destination)
+    jet.start()
+    this.jet = jet
+  }
+  impact(gain: number) {
+    if (performance.now() - this.lastHit < 120) return
+    this.play('impact', gain)
+    this.lastHit = performance.now()
   }
   silence() {
     this.stopEffects()
@@ -91,14 +123,13 @@ export class Sound {
     }
     // The map is paused at startup and during planning, but deliberate clicks still answer.
     if (game.paused) return this.stopEffects()
+    this.spray(!!game.water.shot && game.water.shot.start <= game.tick)
     this.play('plaza', 0.24, true)
     const stress = Math.min(1, Math.max(...game.officers.map((m) => m.load / 2)))
     this.play('wave', stress * 0.24, true)
     this.play('steps', game.officers.some((m) => m.pace > 0.45) ? 0.16 : 0, true)
     const now = performance.now()
-    if (now - this.lastHit > 1750 && game.officers.filter((m) => m.contact > 2).length >= 2) {
-      this.play('impact', 0.12)
-      this.lastHit = now
-    }
+    if (now - this.lastHit > 1750 && game.officers.filter((m) => m.contact > 2).length >= 2)
+      this.impact(0.12)
   }
 }

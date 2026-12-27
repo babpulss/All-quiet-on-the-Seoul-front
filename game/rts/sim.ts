@@ -5,6 +5,8 @@ import { distance, move, exit } from './nav'
 import { line, wrap, type Plan, type Spot } from './orders'
 import { inspect, type Front } from './front'
 import { crowdAtStart, engage, contacts } from './flow'
+import { driveCharge, drivePush } from './push'
+import { updateWater, type Water } from './water'
 export const hz = 20,
   limit = 24
 export type Squad = { id: number; members: Officer[] }
@@ -18,6 +20,7 @@ export type Game = {
   squads: Squad[]
   crowd: Walker[]
   front: Front
+  water: Water
 }
 
 export function create(seed = 1, populated = true): Game {
@@ -51,6 +54,8 @@ export function create(seed = 1, populated = true): Game {
         queue: [],
         moving: false,
         angle: 0,
+        pushReadyAt: 0,
+        chargeReadyAt: 0,
         stamina: 100,
         support: 0,
         load: 0
@@ -69,6 +74,7 @@ export function create(seed = 1, populated = true): Game {
     officers,
     squads,
     crowd: [],
+    water: { left: 2, readyAt: 0 },
     front: { edges: [], closed: false, danger: 36, breach: false, spans: 0 }
   }
   if (populated) crowdAtStart(g, rand)
@@ -77,6 +83,8 @@ export function create(seed = 1, populated = true): Game {
 }
 
 function start(m: Officer, p: Plan, s: Spot) {
+  m.charge = undefined
+  m.push = undefined
   m.current = p
   m.target = { x: s.x, y: s.y }
   m.path = s.arc?.slice() ?? []
@@ -86,7 +94,7 @@ export function order(g: Game, p: Plan, append = false) {
   if (g.end || !p.valid || !p.spots.length) return false
   for (const s of p.spots) {
     const m = g.officers[s.id]
-    if (append && (m.moving || m.queue.length)) {
+    if (append && (m.charge || m.push || m.moving || m.queue.length)) {
       m.queue.push(p)
       continue
     }
@@ -99,6 +107,8 @@ export function halt(g: Game, ids: number[]) {
   if (g.end) return
   for (const id of ids) {
     const m = g.officers[id]
+    m.charge = undefined
+    m.push = undefined
     m.moving = false
     m.queue = []
     m.path = []
@@ -107,6 +117,7 @@ export function halt(g: Game, ids: number[]) {
   }
 }
 function drive(m: Officer) {
+  if (m.charge) return driveCharge(m)
   m.angle = wrap(m.angle + clamp(wrap(m.current.angle - m.angle), -0.145, 0.145))
   while (m.path.length && distance(m, m.path[0]) < 0.26) m.path.shift()
   const to = m.path[0] ?? m.target
@@ -116,13 +127,11 @@ function drive(m: Officer) {
   m.vy = (to.y - m.y) * f
 }
 function arrival(m: Officer) {
-  if (
-    !m.moving ||
-    m.path.length ||
-    distance(m, m.target) > 0.42 ||
-    Math.abs(wrap(m.current.angle - m.angle)) > 0.12
-  )
-    return
+  if (m.charge || m.push || (!m.moving && !m.queue.length)) return
+  if (m.moving) {
+    if (m.path.length || distance(m, m.target) > 0.42) return
+    if (Math.abs(wrap(m.current.angle - m.angle)) > 0.12) return
+  }
   const next = m.queue.shift()
   if (next)
     start(
@@ -137,6 +146,8 @@ export function tick(g: Game) {
   g.tick++
   for (const m of g.officers) drive(m)
   engage(g)
+  updateWater(g)
+  drivePush(g)
   const all = [...g.officers, ...g.crowd]
   for (const m of all) {
     m.oldX = m.x
@@ -146,7 +157,10 @@ export function tick(g: Game) {
   contacts(all)
   for (const m of all) stride(m)
   for (const m of g.officers) {
-    if (m.pace < 0.55 || m.contact) m.dir = sector(-Math.sin(m.angle), Math.cos(m.angle))
+    if (m.pace < 0.55 || m.contact || m.push) m.dir = sector(-Math.sin(m.angle), Math.cos(m.angle))
+    if (m.charge) m.target = { x: m.x, y: m.y }
+    // Keep ground actually gained, without moving an outstanding waypoint or the shared formation.
+    if (m.push?.speed && !m.queue.length && m.y > m.target.y) m.target = { x: m.target.x, y: m.y }
     arrival(m)
   }
   g.front = inspect(g)

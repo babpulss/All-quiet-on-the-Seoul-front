@@ -491,11 +491,59 @@ nav button[aria-pressed='true'] {
 }
 .orders {
   margin-left: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 86px) 136px;
+  grid-template-rows: repeat(2, 32px);
+  gap: 5px;
 }
-.orders button,
+.orders button {
+  height: 100%;
+  padding: 0 6px;
+}
 .actions button {
   height: 41px;
   padding: 0 14px;
+}
+.orders .skill {
+  --accent: var(--mint);
+  grid-row: 1 / -1;
+  flex-direction: column;
+  font-size: 13px;
+  background: #111c28;
+  color: #a7b5c6;
+}
+.orders .charge {
+  --accent: #ffb774;
+}
+.orders .water {
+  --accent: #91cdff;
+}
+.skill span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.skill b {
+  font-size: 12px;
+}
+.skill.available,
+.skill:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.skill.available kbd {
+  color: var(--accent);
+}
+.skill.active {
+  background: var(--accent);
+  border-color: white;
+  color: var(--ink);
+}
+.orders .stop,
+.orders .primary {
+  grid-column: 4;
+  font-size: 12px;
 }
 .scrim {
   position: absolute;
@@ -573,7 +621,10 @@ dd {
 .result.lost {
   border-top-color: var(--orange);
 }
-@media (max-width: 1120px) {
+@media (max-width: 1240px) {
+  .orders {
+    grid-template-columns: repeat(3, 76px) 109px;
+  }
   header,
   footer {
     gap: 12px;
@@ -595,7 +646,7 @@ dd {
   .orders button {
     padding: 0 8px;
   }
-  .orders svg,
+  .orders button:not(.skill) svg,
   .brand i {
     display: none;
   }
@@ -616,7 +667,7 @@ dd {
     font-size: 12px;
   }
 }
-@media (max-width: 840px), (max-height: 660px) {
+@media (max-width: 900px), (max-height: 660px) {
   #root {
     grid-template-rows: 52px minmax(0, 1fr) 72px;
   }
@@ -630,6 +681,13 @@ dd {
   .squad,
   .whole {
     height: 55px;
+  }
+  .orders {
+    grid-template-rows: repeat(2, 26px);
+  }
+  .orders .skill {
+    gap: 3px;
+    font-size: 12px;
   }
   .squad img {
     height: 54px;
@@ -650,20 +708,21 @@ dd {
     bottom: 6px;
   }
 }
-@media (min-width: 641px) and (max-width: 920px) {
+@media (min-width: 781px) and (max-width: 1010px) {
   .selection .caption {
     font-size: 11px;
   }
   .squad {
     width: 74px;
-    padding: 0 4px;
-    gap: 5px;
+    padding: 0 3px;
+    gap: 3px;
   }
   .squad img {
     display: none;
   }
   .squad kbd {
     position: static;
+    padding: 3px;
   }
   .squad strong {
     font-size: 12px;
@@ -675,9 +734,23 @@ dd {
     font-size: 11px;
   }
 }
-@media (max-width: 840px) {
+@media (max-width: 900px) {
+  .orders {
+    grid-template-columns: repeat(3, 62px) 64px;
+    gap: 3px;
+  }
+  .orders button {
+    padding: 0 3px;
+  }
+  .skill span {
+    gap: 3px;
+  }
+  .skill kbd {
+    padding: 2px 4px;
+    font-size: 10px;
+  }
   .tools time,
-  .orders kbd,
+  .orders button:not(.skill) kbd,
   .squad img,
   .brand small {
     display: none;
@@ -695,16 +768,6 @@ dd {
     min-width: 26px;
     height: 27px;
   }
-  .squad {
-    width: 80px;
-    padding: 0 6px;
-  }
-  .squad kbd {
-    position: static;
-  }
-  .squad span {
-    font-size: 10px;
-  }
   .selection strong {
     font-size: 13px;
   }
@@ -719,7 +782,11 @@ dd {
     display: none;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 780px) {
+  .orders button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
   .first-order {
     display: none;
   }
@@ -756,7 +823,6 @@ dd {
   .tools button:nth-of-type(3),
   .meter,
   .selection span,
-  .orders button:first-child,
   .squad span,
   .squad i {
     display: none;
@@ -806,5 +872,30 @@ dd {
   }
   .leaks em {
     font-size: 10px;
+  }
+}
+@media (max-width: 480px) {
+  #root {
+    grid-template-rows: 52px minmax(0, 1fr) 170px;
+  }
+  footer {
+    grid-template-rows: 50px 46px 56px;
+  }
+  footer nav, footer .orders {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+  footer nav button {
+    flex: 1;
+    height: 46px;
+  }
+  footer .orders {
+    grid-row: 3;
+    grid-template-columns: repeat(4, 1fr);
+    margin-left: 0;
+  }
+  .radio-call {
+    width: 48px;
+    height: 48px;
   }
 }

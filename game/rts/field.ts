@@ -9,6 +9,8 @@ import { distance, east, west, rear } from './nav'
 import { facing, type Plan } from './orders'
 import { Session } from './session'
 import { roster } from './radio'
+import { plantTicks, stepTicks } from './push'
+import { sprayJet, sprayMark, truck } from './water-view'
 
 const mint = '#68f5cf',
   orange = '#ff994c',
@@ -116,20 +118,34 @@ export class Field {
     for (const { m, x, y, scale } of actors) {
       const police = m.team >= 0,
         on = selected.has(m.id)
-      const brace = m.contact > 0 && m.role !== 'march'
+      const push = 'push' in m ? m.push : undefined
+      const charging = 'charge' in m && m.charge
+      const age = push ? g.tick - push.hit : 0
+      const recoil = 'give' in m && m.give > 0 && m.y > m.oldY
+      const brace = push || (m.contact > 0 && m.role !== 'march' && !recoil)
       const moving = m.pace > 0.48
       const size = scale * (police ? 0.92 : 0.72 + 0.01 * (m.id % 7))
       const ms = m.steps * 420 + m.id * 97
-      const frame = brace ? Math.round(6 + 4 * Math.sin(t * 9 + m.id * 0.31)) : undefined
+      // Frames 4–7 plant the rear foot and compress, 8–11 extend the shield.
+      const frame = push
+        ? Math.round(age < 0 ? 7 + (3 * age) / plantTicks : 7 + Math.min(4, age * 1.5, stepTicks - age))
+        : brace ? Math.round(5 + 2 * Math.sin(t * 9 + m.id * 0.31)) : undefined
       if (police) {
-        if (on) ring(c, { x, y }, 10 * scale, mint, 1.8)
-        if (m.contact) this.lights.point(c, x, y - 10, 40, 40, 0.3, 'amber')
+        if (charging) {
+          const n = facing(m.angle)
+          const tail = project(m.x - n.x * 2.6, m.y - n.y * 2.6)
+          line(c, tail.x, tail.y, x, y, '#ffaf4877', 4)
+          line(c, tail.x, tail.y, x, y, '#ffe3a1', 1)
+        }
+        if (on) ring(c, { x, y }, 10 * scale, charging ? orange : mint, 1.8)
+        if (push) this.lights.point(c, x, y - 10, 42, 38, age >= 0 && age < 4 ? 0.95 : 0.46, 'gold')
+        else if (m.contact) this.lights.point(c, x, y - 10, 40, 40, 0.3, 'amber')
       }
       this.sprites.draw(
         c,
         m.role,
         brace ? 'brace' : moving ? 'move' : 'idle',
-        (m.dir + 7) % 8,
+        recoil ? 7 : (m.dir + 7) % 8,
         ms,
         x,
         y,
@@ -147,13 +163,26 @@ export class Field {
       }
     }
     for (const { m, x, y, scale } of actors) {
-      if (m.team < 0) continue
+      if (!('stamina' in m)) continue
       const on = selected.has(m.id)
       if (on) {
         ring(c, { x, y: y - 1 }, 9 * scale, mint + 'bf', 1.3)
         const h = y - 44 * scale
         fill(c, x - 4, h - 1, 8, 4, ink)
-        fill(c, x - 3, h, 6, 2, mint)
+        fill(c, x - 3, h, 6, 2, m.charge ? orange : mint)
+      }
+      if (m.push?.front) {
+        const age = g.tick - m.push.hit
+        const offset = age < 0 ? -0.7 : age * 0.16
+        const tip = project(m.x, m.y + 1.1 + offset)
+        c.save()
+        c.globalAlpha = age < 0 ? 0.72 : 1 - age / stepTicks
+        for (const k of [-1, 1]) {
+          const tail = project(m.x + k * 0.45, m.y + 0.4 + offset)
+          line(c, tail.x, tail.y, tip.x, tip.y, ink, 4)
+          line(c, tail.x, tail.y, tip.x, tip.y, age < 0 ? mint : '#ffdf94', 2)
+        }
+        c.restore()
       }
     }
   }
@@ -290,7 +319,7 @@ export class Field {
       let from = cam.screen(m)
       for (const p of [m.current, ...m.queue]) {
         const goal = p.spots.find((s) => s.id === id)!
-        const to = cam.screen(goal)
+        const to = cam.screen(p === m.current ? m.target : goal)
         if (distance(from, to) > 5) {
           const color = p === m.current ? mint : orange
           c.setLineDash([3, 5])
@@ -336,13 +365,21 @@ export class Field {
     c.translate(cam.x, cam.y)
     c.scale(cam.scale, cam.scale)
     this.ground(t)
+    const shot = ui.game.water.shot
+    const aim = ui.aiming && ui.cursor.x >= 0 ? cam.ground(ui.cursor) : undefined
+    const nozzle = truck(c, this.sprites, shot?.at ?? aim)
     this.people(t, blend, new Set(ui.selected()))
+    if (shot) {
+      const age = ui.game.tick - shot.start
+      sprayMark(c, shot.at, age < 0)
+      if (age >= 0) sprayJet(c, nozzle, shot.at, age + blend)
+    } else if (aim) sprayMark(c, aim, true)
     c.restore()
     this.front()
     this.flow()
-    if (!ui.game.end) this.orders(now)
+    if (!ui.game.end && !ui.aiming) this.orders(now)
     const hover = ui.pick(ui.cursor)
-    if (!ui.drag && !ui.game.end) {
+    if (!ui.drag && !ui.game.end && !ui.aiming) {
       // A single label helps locate the speaker without marking the entire line.
       const reply = ui.radio.active
       const id = reply?.id ?? (ui.game.paused ? hover : -1)
@@ -356,7 +393,7 @@ export class Field {
     this.canvas.style.cursor =
       ui.drag?.button === 1
         ? 'grabbing'
-        : ui.handleAt(ui.cursor)
+        : ui.aiming ? 'crosshair' : ui.handleAt(ui.cursor)
           ? 'grab'
           : hover !== -1
             ? 'pointer'

@@ -23,6 +23,10 @@ export type Officer = Body & {
   stamina: number
   support: number
   load: number
+  push?: { hit: number; front: boolean; ordered: boolean; speed: number; charged: boolean }
+  pushReadyAt: number
+  charge?: number
+  chargeReadyAt: number
 }
 export type Walker = Body & { patience: number; lane: number; give: number; density: number }
 export function body(id: number, team: number, role: string, p: Point): Body {

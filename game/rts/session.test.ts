@@ -116,6 +116,7 @@ test('the offline game packages the micro battle with all local frames and sound
   expect(html.slice(0, 300).includes('끊어진 선')).toBe(true)
   const files = JSON.parse(html.match(/id="media">([^<]+)</)![1])
   expect(files['shield-brace'].startsWith('data:image/png;base64,')).toBe(true)
+  expect(files['water-act'].startsWith('data:image/png;base64,')).toBe(true)
   expect(files['impact'].startsWith('data:audio/mpeg;base64,')).toBe(true)
   expect(files.replies?.startsWith('data:audio/mpeg;base64,')).toBe(true)
   expect(html.includes('radio-portrait')).toBe(true)
