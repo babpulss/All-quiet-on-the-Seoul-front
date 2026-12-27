@@ -1,7 +1,81 @@
 import { expect, test } from 'bun:test'
-import { Camera, box } from './controls'
+import { Camera, box, squadKeys } from './controls'
 import { distance } from './nav'
+import { Session } from './session'
 import { create } from './sim'
+
+function shortcuts() {
+  const ui = new Session()
+  let focused = false
+  const select = squadKeys(ui, {
+    focus() {
+      focused = true
+    }
+  })
+  function press(event: Partial<KeyboardEvent>) {
+    let prevented = false
+    focused = false
+    const handled = select({
+      preventDefault() {
+        prevented = true
+      },
+      ...event
+    } as KeyboardEvent)
+    expect(prevented).toBe(handled)
+    expect(focused).toBe(handled)
+    return handled
+  }
+  return { ui, press }
+}
+
+test('number row and keypad take focus back from the last clicked button and select the whole squad', () => {
+  const { ui, press } = shortcuts()
+  ui.choose(0)
+  for (const code of ['Digit2', 'Numpad3', 'Digit1', 'Numpad4']) {
+    expect(press({ code })).toBe(true)
+    const n = Number(code.at(-1))
+    const men = n === 4 ? ui.game.officers : ui.game.squads[n - 1].members
+    expect(ui.selected()).toEqual(men.map(m => m.id))
+    expect(ui.ready).toBe(true)
+  }
+})
+test('key-only and legacy digit events work while paused and during urgent radio', () => {
+  const { ui, press } = shortcuts()
+  ui.pause()
+  press({ key: '1' })
+  expect(ui.ids[0]).toBe(0)
+  press({ key: '２', code: 'Unidentified' })
+  expect(ui.ids[0]).toBe(12)
+  ui.togglePlay()
+  ui.game.officers[1].contact = 1
+  ui.game.officers[1].load = 2
+  ui.radio.watch(ui.game)
+  expect(ui.radio.active?.urgent).toBe(true)
+  press({ keyCode: 99 })
+  expect(ui.ids[0]).toBe(24)
+  press({ keyCode: 52 })
+  expect(ui.ids).toHaveLength(36)
+  expect(ui.radio.active?.urgent).toBe(true)
+})
+test('Shift toggles once, double-tap focuses, and unrelated keys keep browser behavior', () => {
+  const { ui, press } = shortcuts()
+  press({ code: 'Digit1', key: '!', shiftKey: true })
+  expect(ui.ids).toHaveLength(24)
+  for (const options of [
+    { altKey: true }, { ctrlKey: true }, { metaKey: true }, { repeat: true },
+    { isComposing: true }, { defaultPrevented: true }
+  ]) {
+    expect(press({ code: 'Digit2', ...options })).toBe(false)
+  }
+  expect(press({ key: '5', code: 'Digit5' })).toBe(false)
+  expect(ui.ids).toHaveLength(24)
+  press({ code: 'Digit2' })
+  expect(ui.camera.zoom).toBe(1)
+  press({ code: 'Digit2' })
+  expect(ui.camera.zoom).toBeGreaterThan(1)
+  ui.game.end = 'breach'
+  expect(press({ code: 'Digit1' })).toBe(false)
+})
 
 test('camera stays on the cursor and the whole block fits on reset', () => {
   const c = new Camera()

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Sprites } from '../../art/units/sprites'
 import { Field } from './field'
 import { secured } from './front'
+import { squadKeys } from './controls'
 import { Session } from './session'
 import { hz, tick, limit } from './sim'
 import { Sound } from './sound'
@@ -200,7 +201,7 @@ function HUD() {
         </div>
       </header>
       <main>
-        <canvas id="field" aria-label="세종로 한 블록 전장" />
+        <canvas id="field" tabIndex={-1} aria-label="세종로 한 블록 전장" />
         <div className={'objective ' + (near ? 'warn' : '')}>
           <div>
             <span className="light" />
@@ -220,7 +221,8 @@ function HUD() {
               message.text
             ) : ui.ready ? (
               <>
-                <kbd>좌클릭</kbd> 대원 호출 <b>·</b> <kbd>좌드래그</kbd> 묶음 선택 <b>·</b>{' '}
+                <kbd>1~3</kbd> 분대 선택 <b>·</b> <kbd>4</kbd> 전체 <b>·</b>{' '}
+                <kbd>좌드래그</kbd> 묶음 선택 <b>·</b>{' '}
                 <kbd>우드래그</kbd> 진형 배치
                 <span className="first-order">첫 명령으로 시작</span>
               </>
@@ -269,8 +271,8 @@ function HUD() {
                     {[
                       ['좌클릭 · 드래그', '대기 대원 우선 선택 · 초상화로 다시 호출'],
                       ['더블클릭', '같은 명령을 받은 대원 다시 선택'],
-                      ['1 · 2 · 3 / 4', '원 소속 분대 / 소대 전체'],
-                      ['Shift + 선택', '교전 중인 대원도 추가 · 클릭으로 해제'],
+                      ['1 · 2 · 3 / 4', '분대 선택 / 소대 전체 · 두 번 눌러 화면 맞춤'],
+                      ['Shift + 선택', '숫자로 분대 추가·해제 · 드래그로 교전 대원도 추가'],
                       ['우클릭', '선택한 대원만 이동'],
                       ['우드래그', '폭과 기울기 지정 · 양방향 모두 남쪽 정면'],
                       ['◇ 끝점 우드래그', '반대편 대원을 축으로 대열 회전'],
@@ -319,6 +321,8 @@ function HUD() {
               <button
                 key={id}
                 className={'squad ' + (parts[id] ? 'chosen' : '')}
+                aria-pressed={parts[id] === members.length ? true : parts[id] ? 'mixed' : false}
+                aria-keyshortcuts={String(id + 1)}
                 disabled={!!g.end}
                 onClick={(e) => action(() => ui.choose(id, e.shiftKey))}
                 onDoubleClick={() => action(() => ui.focus())}
@@ -342,6 +346,8 @@ function HUD() {
           })}
           <button
             className={'whole ' + (count === 36 ? 'chosen' : '')}
+            aria-pressed={count === 36}
+            aria-keyshortcuts="4"
             disabled={!!g.end}
             onClick={() => action(() => ui.choose(3))}
           >
@@ -379,7 +385,7 @@ function HUD() {
               )}
               {reply?.urgent && <em>긴급</em>}
             </strong>
-            <div className="composition" title={summary}>
+            <div className="composition" title={summary} role="status">
               {count ? count + '명 선택' : '좌클릭 또는 드래그'}
               {queued > 0 && <em> · {queued}명 예약</em>}
               {summary && <span> · {detail}</span>}
@@ -435,6 +441,7 @@ function bind(canvas: HTMLCanvasElement) {
       return
     }
     e.preventDefault()
+    canvas.focus({ preventScroll: true })
     canvas.setPointerCapture(e.pointerId)
     ui.append = e.shiftKey
     ui.begin(e.button, pos(e))
@@ -460,9 +467,9 @@ function bind(canvas: HTMLCanvasElement) {
       ui.camera.zoomAt(pos(e), ui.camera.zoom * Math.exp(-Math.max(-200, Math.min(200, e.deltaY)) * 0.002))
     update()
   }
-  let last = -1,
-    lastAt = 0
-  document.onkeydown = (e) => {
+  const selectSquad = squadKeys(ui, canvas)
+  const keydown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing) return
     if (ui.game.end && !help && !confirm) {
       if (e.code === 'Enter' && !e.repeat) {
         e.preventDefault()
@@ -486,7 +493,7 @@ function bind(canvas: HTMLCanvasElement) {
     }
     if (e.code === 'Space') e.preventDefault()
     if (e.repeat) return
-    const num = /^(Digit|Numpad)[1-4]$/.test(e.code) ? Number(e.code.at(-1)) - 1 : -1
+    if (!help && !confirm && selectSquad(e)) return refresh()
     action(() => {
       if (e.code === 'Escape') {
         if (help || confirm) {
@@ -510,13 +517,6 @@ function bind(canvas: HTMLCanvasElement) {
         return
       }
       if (help || confirm) return
-      if (num !== -1) {
-        ui.choose(num, e.shiftKey)
-        if (!e.shiftKey && last === num && performance.now() - lastAt < 330) ui.focus()
-        last = num
-        lastAt = performance.now()
-        return
-      }
       if (e.code === 'Space') ui.pause()
       if (e.code === 'KeyV') ui.showFlow = !ui.showFlow
       if (e.code === 'KeyS' || e.code === 'Backspace') ui.stop()
@@ -528,9 +528,14 @@ function bind(canvas: HTMLCanvasElement) {
       if (e.code === 'ArrowDown') ui.camera.pan(0, -90)
     })
   }
-  document.onkeyup = (e) => {
-    if (e.key === 'Shift') ui.append = false
-  }
+  window.addEventListener('keydown', keydown, { capture: true })
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === 'Shift') ui.append = false
+    },
+    { capture: true }
+  )
   window.onblur = () => {
     ui.clear()
     ui.append = false

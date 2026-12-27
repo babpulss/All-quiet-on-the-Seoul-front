@@ -1,7 +1,39 @@
 import { groundAt, project } from '../projection'
 import { clamp, type Point } from '../world'
 import { deploy } from './orders'
+import type { Session } from './session'
 import type { Game } from './sim'
+
+function squadIndex(e: KeyboardEvent) {
+  // Physical keys also work with Shift and with Num Lock off.
+  const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)
+  if (digit) return Number(digit[1]) - 1
+  const key = e.key?.normalize('NFKC')
+  if (/^[1-4]$/.test(key)) return Number(key) - 1
+  if ((key && key !== 'Unidentified') || (e.code && e.code !== 'Unidentified')) return
+  if (e.keyCode >= 49 && e.keyCode <= 52) return e.keyCode - 49
+  if (e.keyCode >= 97 && e.keyCode <= 100) return e.keyCode - 97
+}
+
+export function squadKeys(ui: Session, canvas: Pick<HTMLCanvasElement, 'focus'>) {
+  let last = -1, lastAt = 0
+  return (e: KeyboardEvent) => {
+    if (ui.game.end || e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey)
+      return false
+    const index = squadIndex(e)
+    if (index === undefined) return false
+
+    e.preventDefault()
+    // Otherwise Enter activates the last clicked card and restores the old squad.
+    canvas.focus({ preventScroll: true })
+    ui.choose(index, e.shiftKey)
+    const now = performance.now()
+    if (!e.shiftKey && last === index && now - lastAt < 330) ui.focus()
+    last = e.shiftKey ? -1 : index
+    lastAt = now
+    return true
+  }
+}
 
 export class Camera {
   w = 1280
